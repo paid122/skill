@@ -19,12 +19,16 @@ const Info = ({ tip }: { tip: string }) => (
 
 function StatCard({ label, tip, children, side, href }: { label: string; tip: string; children: React.ReactNode; side?: React.ReactNode; href?: string }) {
   const body = (
-    <Card className="flex h-full min-h-[118px] items-center justify-between gap-3 !p-5 transition-colors hover:border-muted/50">
-      <div className="min-w-0">
-        <p className="flex items-center gap-1.5 whitespace-nowrap text-[13px] text-text-2">{label} <Info tip={tip} /></p>
-        <div className="mt-2">{children}</div>
+    // A size container: when the card is narrow (e.g. five cards in a row in a smaller window), the gauge moves
+    // under the number and big numbers shrink, so nothing overlaps.
+    <Card className="@container flex h-full min-h-[118px] items-center !p-5 transition-colors hover:border-muted/50">
+      <div className="flex w-full items-center justify-between gap-3 @max-[215px]:flex-col @max-[215px]:items-start @max-[215px]:justify-start">
+        <div className="min-w-0 max-w-full">
+          <p className="flex items-center gap-1.5 whitespace-nowrap text-[13px] text-text-2">{label} <Info tip={tip} /></p>
+          <div className="mt-2 @max-[200px]:[&_.num]:text-[21px]">{children}</div>
+        </div>
+        {side && <div className="shrink-0">{side}</div>}
       </div>
-      {side && <div className="shrink-0">{side}</div>}
     </Card>
   );
   return href ? <Link href={href} className="block h-full">{body}</Link> : body;
