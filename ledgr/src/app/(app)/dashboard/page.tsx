@@ -1,4 +1,5 @@
 "use client";
+import { InstallBanner } from "@/components/InstallApp";
 import { Check, Minus, Plus, Settings2, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -41,6 +42,7 @@ export default function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <InstallBanner />
       <section className="flex flex-col gap-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>

@@ -26,7 +26,7 @@ export function SiteHeader() {
   useEffect(() => setOpen(false), [path]);
   const signedIn = !!session;
   return (
-    <header className={cx("fixed inset-x-0 top-0 z-50 transition-[background,border-color] duration-200", scrolled || open ? "border-b border-ink/10 bg-paper/75 backdrop-blur-xl" : "border-b border-transparent")}>
+    <header className={cx("fixed inset-x-0 top-0 z-50 pt-[env(safe-area-inset-top)] transition-[background,border-color] duration-200", scrolled || open ? "border-b border-ink/10 bg-paper/75 backdrop-blur-xl" : "border-b border-transparent")}>
       <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-6 px-5 sm:px-8">
         <Link href="/" className="flex items-center gap-2.5 text-ink" aria-label="Ledgr home"><LogoMark size={26} /><Wordmark className="text-ink" /></Link>
         <nav aria-label="Site" className="hidden flex-1 items-center gap-1 md:flex">

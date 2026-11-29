@@ -104,7 +104,7 @@ function Shell({ children }: { children: ReactNode }) {
           </div>
         )}
         {storageError && <div className="mx-4 mt-3 rounded-xl border border-neg/30 bg-neg/10 px-4 py-2 text-[12.5px] text-neg sm:mx-6 lg:mx-10">{storageError}</div>}
-        <main id="main" className="mx-auto w-full max-w-[1480px] flex-1 px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-14 animate-fade" key={`${pathname}-${prefs.hideMoney}`}>
+        <main id="main" className="mx-auto w-full max-w-[1480px] flex-1 px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 lg:px-10 lg:pb-14 animate-fade" key={`${pathname}-${prefs.hideMoney}`}>
           {children}
         </main>
       </div>
@@ -214,7 +214,7 @@ function Sidebar({ collapsed, translucent }: { collapsed: boolean; translucent: 
 function Topbar({ title }: { title: string }) {
   const prefs = useUI();
   return (
-    <header className="sticky top-0 z-20 border-b border-line-soft bg-bg/85 backdrop-blur-xl glass-panel">
+    <header className="sticky top-0 z-20 border-b border-line-soft bg-bg/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl glass-panel">
       <div className="mx-auto flex h-14 w-full max-w-[1480px] items-center gap-3 px-4 sm:px-6 lg:h-16 lg:px-10">
         <Link href="/dashboard" className="text-text lg:hidden" aria-label="Ledgr home"><LogoMark size={26} /></Link>
         <h1 className="page-title min-w-0 truncate text-[15px] font-semibold tracking-tight text-text lg:text-base">{title}</h1>
@@ -321,7 +321,7 @@ function MobileMore({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-50 lg:hidden">
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="animate-modal absolute inset-x-0 bottom-0 max-h-[80vh] overflow-y-auto rounded-t-2xl border-t border-line bg-card px-4 pb-8 pt-4" role="dialog" aria-label="All sections">
+      <div className="animate-modal absolute inset-x-0 bottom-0 max-h-[80vh] overflow-y-auto rounded-t-2xl border-t border-line bg-card px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-4" role="dialog" aria-label="All sections">
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-line" />
         <div className="grid grid-cols-3 gap-2">
           {items.map((item) => {
