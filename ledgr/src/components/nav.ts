@@ -1,6 +1,6 @@
 import {
   BarChart3, BookMarked, ShieldCheck, BookOpen, Brain, CalendarDays, ClipboardList, FileText, Gauge, GraduationCap, History,
-  Gem, LayoutDashboard, Link2, type LucideIcon, NotebookPen, Settings, Sparkles, SquareLibrary, Trophy, Users, Wallet,
+  Activity, Gem, LayoutDashboard, Link2, type LucideIcon, NotebookPen, Settings, Sparkles, SquareLibrary, Trophy, Users, Wallet,
 } from "lucide-react";
 
 export interface NavItem { href: string; label: string; icon: LucideIcon; match?: string[] }
@@ -25,6 +25,7 @@ export const NAV: NavGroup[] = [
       { href: "/psychology", label: "Psychology", icon: Brain },
       { href: "/strategies", label: "Strategies", icon: SquareLibrary },
       { href: "/performance-score", label: "Performance Score", icon: Gauge },
+      { href: "/orderflow", label: "Order Flow", icon: Activity },
     ],
   },
   {
@@ -74,4 +75,4 @@ export function titleFor(pathname: string) {
 export { BookMarked };
 
 /** Pages that need a paid plan (shown with a small tag in the menu for Free users). */
-export const PLAN_PAGES: Record<string, "plus" | "pro"> = { "/connect": "pro", "/analytics": "plus", "/psychology": "plus", "/performance-score": "plus", "/weekly-review": "plus" };
+export const PLAN_PAGES: Record<string, "plus" | "pro"> = { "/orderflow": "pro", "/connect": "pro", "/analytics": "plus", "/psychology": "plus", "/performance-score": "plus", "/weekly-review": "plus" };
