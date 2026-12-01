@@ -12,7 +12,17 @@ export const metadata: Metadata = {
   applicationName: "Ledgr",
   // iPhone/iPad "Add to Home Screen": opens full screen with LEDGR's name and icon.
   appleWebApp: { capable: true, title: "LEDGR", statusBarStyle: "black-translucent" },
-  icons: { apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }] },
+  // Listing icons here turns off Next's automatic icon links, so every icon is listed: the browser tab
+  // (SVG where supported, PNG and .ico for Safari and older browsers) and the iPhone home screen.
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+  },
   formatDetection: { telephone: false },
 };
 
