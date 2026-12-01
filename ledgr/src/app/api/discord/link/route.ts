@@ -6,9 +6,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * The approval page for /ledgr link (ledgrjournal.app/connect/discord?code=…). Needs the person's LEDGR session.
+ * The approval pop-up for /ledgr link (ledgrjournal.app/dashboard?discord=…). Needs the person's LEDGR session.
  *   GET  ?code=… → the Discord name asking, or whether this LEDGR account is linked already
- *   POST { code, action: "approve" | "deny" }   DELETE → unlink Discord from this LEDGR account
+ *   POST { code, action: "approve" | "deny" }   DELETE → unlink (also /ledgr unlink in Discord)
  */
 async function who(req: Request) {
   const sb = adminClient();

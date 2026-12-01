@@ -47,7 +47,7 @@ export async function POST(req: Request) {
     await sb.from("discord_link_codes").delete().eq("discord_user_id", who.id);
     const { error } = await sb.from("discord_link_codes").insert({ code, discord_user_id: who.id, username: name });
     if (error) return say("Couldn't start linking. Try again in a minute.");
-    return reply({ content: "Open LEDGR to connect your journal. The link works for 15 minutes and only for you.", components: linkButton("Connect LEDGR", `${SITE}/connect/discord?code=${code}`) });
+    return reply({ content: "Open LEDGR to connect your journal. The link works for 15 minutes and only for you.", components: linkButton("Connect LEDGR", `${SITE}/dashboard?discord=${code}`) });
   }
 
   if (!link) return reply({ content: "Link your LEDGR journal first with `/ledgr link`. New to LEDGR? It's a free trading journal.", components: linkButton("Open LEDGR", SITE) });

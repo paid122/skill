@@ -199,9 +199,6 @@ function Page() {
       <Section title="LEDGR for Obsidian" sub="Your journal as a command center and a second brain inside Obsidian.">
         <Obsidian />
       </Section>
-      <Section title="LEDGR for Discord" sub="Stats, streaks and a discipline leaderboard in your Discord server.">
-        <p className="text-[13.5px] text-text-2">In a server with the LEDGR bot, type <code>/ledgr link</code>. <Link href="/connect/discord" className="font-medium text-text underline">Manage your Discord link →</Link></p>
-      </Section>
       <Section title="Approve a code" sub="Connect an app to your journal without copying an API key.">
         {session === undefined ? null : session ? <Approve onApproved={() => setVersion((v) => v + 1)} /> : (
           <p className="text-[13.5px] text-text-2">Sign in to your LEDGR account first: <Link href="/settings" className="underline">Settings</Link>.</p>

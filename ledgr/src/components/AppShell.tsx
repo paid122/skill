@@ -21,6 +21,7 @@ import { Wallpaper } from "./Wallpaper";
 import { SessionRail } from "./SessionRail";
 import { TopNav } from "./TopNav";
 import { SyncManager } from "./SyncManager";
+import { DiscordLinkPrompt } from "./DiscordLinkPrompt";
 import { TradeEditor } from "./TradeEditor";
 import { UpsellProvider } from "./PlusGate";
 import { Button, FeedbackProvider, IconButton, Kbd, Tooltip } from "./ui";
@@ -116,6 +117,7 @@ function Shell({ children }: { children: ReactNode }) {
       {overlays.editor && <TradeEditor key={overlays.editor.tradeId ?? "new"} />}
       {!onboarded && <Onboarding />}
       <SyncManager />
+      <DiscordLinkPrompt />
       {appearance.cursor === "ring" && <CursorRing />}
       {prefs.rail && <SessionRail belowTopNav={topNav} />}
     </div>

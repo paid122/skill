@@ -11,7 +11,7 @@ create table if not exists public.discord_links (
   created_at timestamptz not null default now()
 );
 
--- Short-lived codes from /ledgr link, approved at ledgrjournal.app/connect/discord.
+-- Short-lived codes from /ledgr link, approved in a pop-up at ledgrjournal.app/dashboard?discord=CODE.
 create table if not exists public.discord_link_codes (
   code text primary key check (code ~ '^[A-Z2-9]{8}$'),
   discord_user_id text not null,
