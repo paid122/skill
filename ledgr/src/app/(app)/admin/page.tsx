@@ -141,6 +141,7 @@ export default function OwnerDashboard() {
               </ul>
             ) : <p className="text-[13px] text-muted">No sign-ups yet.</p>}
           </Card>
+          <DiscordCard />
           <Card>
             <SectionTitle title="Who can see this page" />
             <ul className="flex flex-col gap-1.5 text-[13px]">{s.owners.map((o) => <li key={o.email} className="flex justify-between gap-3"><span className="truncate text-text-2">{o.email}</span><span className="text-muted">{o.role}</span></li>)}</ul>
@@ -150,6 +151,28 @@ export default function OwnerDashboard() {
       </div>
       <p className="text-center text-[11.5px] text-muted">People who use LEDGR without an account aren&apos;t counted: their journal stays in their browser.</p>
     </div>
+  );
+}
+
+/** Registers the /ledgr slash commands with Discord, and shows the bot's invite link. */
+function DiscordCard() {
+  const [msg, setMsg] = useState<{ ok: boolean; text: string; invite?: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const register = async () => {
+    setBusy(true);
+    const token = (await supabase()?.auth.getSession())?.data.session?.access_token;
+    const res = await fetch("/api/discord/register", { method: "POST", headers: { Authorization: `Bearer ${token ?? ""}` } }).catch(() => null);
+    const j = res ? await res.json().catch(() => ({})) : {};
+    setMsg(res?.ok ? { ok: true, text: "Commands registered. They can take a minute to show in Discord.", invite: j.invite } : { ok: false, text: j.error ?? "Couldn't reach the server." });
+    setBusy(false);
+  };
+  return (
+    <Card>
+      <SectionTitle title="Discord bot" sub="/ledgr commands in your server" />
+      <Button size="sm" onClick={() => void register()} disabled={busy}>{busy ? "Registering…" : "Register commands"}</Button>
+      {msg && <p className={cx("mt-3 text-[12.5px]", msg.ok ? "text-pos" : "text-neg")}>{msg.text}</p>}
+      {msg?.invite && <a href={msg.invite} target="_blank" rel="noreferrer" className="mt-2 inline-block text-[12.5px] font-medium text-text underline">Add the bot to a server →</a>}
+    </Card>
   );
 }
 
