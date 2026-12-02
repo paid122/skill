@@ -153,6 +153,29 @@ TEMPLATES = [
                         _c("of.delta_ratio", "<=", -0.10)),
          risk=_risk(stop={"type": "level_expr", "long_expr": "lowest(low, 3) - 0.1 * atr14", "short_expr": "highest(high, 3) + 0.1 * atr14"},
                     target={"type": "r_multiple", "value": 2.0}, max_bars=96)),
+    *[base(name=n, description=d, timeframe="5m",
+           indicators=[{"id": "of", "type": "ORDERFLOW", "params": {"lookback": 20, "ratio_threshold": 0.3, "volume_mult": 2.0}},
+                       {"id": "atr14", "type": "ATR", "params": {"period": 14}}, {"id": "sess", "type": "SESSION", "params": {}}],
+           long_entry=_g("AND", *le, _e("sess.hour >= 7 and sess.hour < 16")),
+           short_entry=_g("AND", *se, _e("sess.hour >= 7 and sess.hour < 16")),
+           risk=_risk(stop=st, target={"type": "r_multiple", "value": 2.0}, max_bars=48))
+      for n, d, le, se, st in [
+          ("Order flow: absorption reversal",
+           "Pure order flow. A candle sweeps the prior 20-bar low but closes with positive delta (passive buyers absorbed the selling) and closes "
+           "bullish; short mirrored. 07–16 UTC. Needs real buy volume (Binance) to be meaningful.",
+           [_f("of.bull_absorb"), _c("close", ">", "open")], [_f("of.bear_absorb"), _c("close", "<", "open")],
+           {"type": "level_expr", "long_expr": "low - 0.1 * atr14", "short_expr": "high + 0.1 * atr14"}),
+          ("Order flow: CVD divergence",
+           "Pure order flow. Price makes a lower low than the prior 20 bars while cumulative delta is higher than at that earlier low "
+           "(sellers failing), with a bullish close; short mirrored. 07–16 UTC.",
+           [_f("of.bull_div"), _c("close", ">", "open")], [_f("of.bear_div"), _c("close", "<", "open")],
+           {"type": "level_expr", "long_expr": "lowest(low, 3) - 0.1 * atr14", "short_expr": "highest(high, 3) + 0.1 * atr14"}),
+          ("Order flow: aggressive initiative",
+           "Pure order flow momentum. A candle with at least 30% net aggressive buying on 2x average volume that closes above the prior "
+           "20-bar high; short mirrored. 07–16 UTC.",
+           [_f("of.aggressive_buy"), _e("close > highest(high, 20)[1]")], [_f("of.aggressive_sell"), _e("close < lowest(low, 20)[1]")],
+           {"type": "atr", "value": 1.5}),
+      ]],
     base(name="Multi-timeframe trend pullback", description="4h EMA 50 slope defines the trend; enter 1h pullbacks to the 20 EMA in that direction.",
          timeframe="1h",
          indicators=[{"id": "h4ema", "type": "EMA", "params": {"period": 50}, "timeframe": "4h"},
