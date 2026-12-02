@@ -23,6 +23,7 @@ COLUMN_ALIASES = {
     "low": ["low", "l", "low_price"],
     "close": ["close", "c", "close_price", "last", "adj close"],
     "volume": ["volume", "vol", "v", "tick_volume", "tickvol", "real_volume"],
+    "buy_volume": ["buy_volume", "taker_buy_volume", "ask_volume", "buyvolume", "buy_vol"],
 }
 
 
@@ -116,9 +117,9 @@ def read_csv_bytes(raw: bytes, source_tz: str | None = None) -> pd.DataFrame:
             df = df.drop(columns=[lower["date"], lower["time"]]).rename(columns={"__dt": "time"})
             cols = list(df.columns)
     mapping = {}
-    for key in ["time", "open", "high", "low", "close", "volume"]:
+    for key in ["time", "open", "high", "low", "close", "volume", "buy_volume"]:
         c = _find_column(cols, key)
-        if c is None and key != "volume":
+        if c is None and key not in ("volume", "buy_volume"):
             raise DataValidationError(f"Missing required column '{key}'. Found columns: {cols}")
         if c is not None:
             mapping[c] = key
@@ -129,7 +130,7 @@ def read_csv_bytes(raw: bytes, source_tz: str | None = None) -> pd.DataFrame:
     out = df.drop(columns=["time"]).astype(float)
     out.index = idx
     out.index.name = "time"
-    return out[["open", "high", "low", "close", "volume"]]
+    return out[["open", "high", "low", "close", "volume"] + (["buy_volume"] if "buy_volume" in out else [])]
 
 
 def clean_ohlcv(df: pd.DataFrame, timeframe: str | None = None) -> tuple[pd.DataFrame, QualityReport]:
@@ -147,6 +148,9 @@ def clean_ohlcv(df: pd.DataFrame, timeframe: str | None = None) -> tuple[pd.Data
     df = df.dropna(subset=["open", "high", "low", "close"])
     rep.nan_rows_removed = before - len(df)
     df["volume"] = df["volume"].fillna(0.0)
+    if "buy_volume" in df:
+        df["buy_volume"] = df["buy_volume"].fillna(0.0).clip(lower=0.0)
+        df["buy_volume"] = np.minimum(df["buy_volume"], df["volume"])
     nonpos = (df[["open", "high", "low", "close"]] <= 0).any(axis=1)
     rep.nonpositive_prices_removed = int(nonpos.sum())
     df = df[~nonpos]
@@ -206,7 +210,8 @@ def resample_ohlcv(df: pd.DataFrame, target_tf: str) -> pd.DataFrame:
     """Aggregate to a higher timeframe. Output index = HTF bar OPEN time (left label, left closed)."""
     rule = PANDAS_FREQ[target_tf]
     agg = df.resample(rule, label="left", closed="left").agg(
-        {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}
+        {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum",
+         **({"buy_volume": "sum"} if "buy_volume" in df else {})}
     )
     agg = agg.dropna(subset=["open", "high", "low", "close"])
     agg.index = pd.DatetimeIndex(agg.index).as_unit("ns")
@@ -216,5 +221,6 @@ def resample_ohlcv(df: pd.DataFrame, target_tf: str) -> pd.DataFrame:
 def data_hash(df: pd.DataFrame) -> str:
     h = hashlib.sha256()
     h.update(np.ascontiguousarray(df.index.as_unit("ns").asi8).tobytes())
-    h.update(np.ascontiguousarray(df[["open", "high", "low", "close", "volume"]].to_numpy(np.float64)).tobytes())
+    cols = ["open", "high", "low", "close", "volume"] + (["buy_volume"] if "buy_volume" in df else [])
+    h.update(np.ascontiguousarray(df[cols].to_numpy(np.float64)).tobytes())
     return h.hexdigest()[:16]

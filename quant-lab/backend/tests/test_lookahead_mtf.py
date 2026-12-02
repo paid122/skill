@@ -131,3 +131,30 @@ def test_non_nanosecond_index_is_normalised(random_walk):
     assert rep.inferred_timeframe == "1h" and rep.gaps == 0
     assert out.index.as_unit("ns").asi8[0] // 10**9 == int(df.index[0].timestamp())
     assert infer_timeframe(out.index) == "1h"
+
+
+def test_orderflow_real_vs_estimated_and_causal(random_walk):
+    df = random_walk.iloc[:800].copy()
+    est = ind.compute("ORDERFLOW", df, {})
+    assert est["real"][0] == 0
+    rng = np.random.default_rng(1)
+    df["buy_volume"] = df.volume * rng.uniform(0, 1, len(df))
+    out = ind.compute("ORDERFLOW", df, {})
+    assert out["real"][0] == 1
+    assert np.allclose(out["delta"], 2 * df.buy_volume - df.volume)
+    assert np.allclose(out["buy_volume"] + out["sell_volume"], df.volume)
+    for k in [100, 400, 799]:
+        part = ind.compute("ORDERFLOW", df.iloc[:k + 1], {})
+        for name in out:
+            a, b = out[name][k], part[name][k]
+            assert (np.isnan(a) and np.isnan(b)) or np.isclose(a, b), name
+
+
+def test_buy_volume_survives_cleaning_and_resampling(random_walk):
+    from quantlab.data.loader import clean_ohlcv, resample_ohlcv
+    df = random_walk.iloc[:200].copy()
+    df["buy_volume"] = df.volume * 0.6
+    c, _ = clean_ohlcv(df, "1h")
+    assert "buy_volume" in c
+    r = resample_ohlcv(c, "4h")
+    assert np.isclose(r.buy_volume.iloc[1], c.buy_volume.iloc[4:8].sum())

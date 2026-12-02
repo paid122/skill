@@ -41,7 +41,8 @@ class ProviderInfo:
 
 
 def _to_frame(rows: list[tuple], unit: str = "s") -> pd.DataFrame:
-    df = pd.DataFrame(rows, columns=["time", "open", "high", "low", "close", "volume"])
+    cols = ["time", "open", "high", "low", "close", "volume"] + (["buy_volume"] if rows and len(rows[0]) == 7 else [])
+    df = pd.DataFrame(rows, columns=cols)
     df["time"] = pd.to_datetime(df["time"], unit=unit, utc=True).dt.tz_localize(None)
     df = df.set_index("time").astype(float)
     df.index.name = "time"
@@ -116,7 +117,8 @@ class BinanceProvider:
         return ProviderInfo(
             self.id, "Binance public market data", ["crypto"], ["1m", "5m", "15m", "30m", "1h", "4h", "1d"],
             False, None, True,
-            "No key required. Full spot kline history from the public data mirror (data-api.binance.vision).",
+            "No key required. Full spot kline history from the public data mirror (data-api.binance.vision). "
+            "Includes taker-buy volume per candle, so order-flow (delta / CVD) is REAL, not estimated.",
             ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
         )
 
@@ -135,7 +137,7 @@ class BinanceProvider:
                 batch = r.json()
                 if not batch:
                     break
-                rows.extend((k[0], k[1], k[2], k[3], k[4], k[5]) for k in batch)
+                rows.extend((k[0], k[1], k[2], k[3], k[4], k[5], k[9]) for k in batch)  # k[9] = taker buy base volume
                 cur = batch[-1][0] + step
                 n_req += 1
                 if n_req > 2000:

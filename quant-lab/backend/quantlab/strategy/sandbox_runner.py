@@ -31,7 +31,7 @@ def main():
     from quantlab.strategy.expr import FUNCS as _F  # noqa: E402
 
     data = np.load(io.BytesIO(raw[4 + hlen:]), allow_pickle=False)
-    full = pd.DataFrame({k: data[k] for k in ["open", "high", "low", "close", "volume"]},
+    full = pd.DataFrame({k: data[k] for k in ["open", "high", "low", "close", "volume", "buy_volume"] if k in data.files},
                         index=pd.to_datetime(data["time"]).rename("time"))
     _limits(header.get("cpu_seconds", 30), header.get("memory_mb", 2048))
     # drop root privileges before touching user code

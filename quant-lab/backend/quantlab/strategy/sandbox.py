@@ -98,7 +98,7 @@ def _invoke(df: pd.DataFrame, code: str, prefixes: list[int] | None = None, time
     header = json.dumps({"code": code, "pkg_root": PKG_ROOT, "cpu_seconds": int(timeout), "memory_mb": 2048,
                          "prefixes": prefixes}).encode()
     buf = io.BytesIO()
-    np.savez(buf, time=df.index.as_unit("ns").asi8, **{k: df[k].to_numpy(float) for k in ["open", "high", "low", "close", "volume"]})
+    np.savez(buf, time=df.index.as_unit("ns").asi8, **{k: df[k].to_numpy(float) for k in ["open", "high", "low", "close", "volume", "buy_volume"] if k in df})
     payload = struct.pack("<I", len(header)) + header + buf.getvalue()
     cmd = isolation_status()["prefix"] + [sys.executable, "-I", RUNNER]
     env = {"PATH": "/usr/bin:/bin", "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}

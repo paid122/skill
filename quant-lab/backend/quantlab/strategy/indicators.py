@@ -283,6 +283,56 @@ def _vsma(df, period=20):
     return {"value": _f(m), "ratio": _f(df.volume / m.replace(0, np.nan))}
 
 
+@register("ORDERFLOW", "Order Flow (delta / CVD)", "Volume",
+          "Aggressive buy vs sell volume per candle. REAL when the data has taker-buy volume (Binance, or a CSV 'buy_volume' column); "
+          "otherwise ESTIMATED from where the close sits in the candle's range (output 'real' = 0). "
+          "delta = buy − sell; delta_ratio = delta / volume (−1…+1); cvd = cumulative delta reset each UTC day; delta_sum = delta over the last N bars. "
+          "bull_div: price makes a lower low than the prior N bars but cumulative delta is higher than at that earlier low (sellers failing). "
+          "bull_absorb: candle sweeps the prior N-bar low yet closes with positive delta. aggressive_buy: delta_ratio ≥ threshold on above-average volume.",
+          [P("lookback", 20, min=2), P("ratio_threshold", 0.2, "float"), P("volume_mult", 1.5, "float"), P("reset_hour_utc", 0, min=0, max=23)],
+          ["buy_volume", "sell_volume", "delta", "delta_ratio", "cvd", "delta_sum", "bull_div", "bear_div", "bull_absorb", "bear_absorb",
+           "aggressive_buy", "aggressive_sell", "real"],
+          boolean_outputs=["bull_div", "bear_div", "bull_absorb", "bear_absorb", "aggressive_buy", "aggressive_sell", "real"])
+def _orderflow(df, lookback=20, ratio_threshold=0.2, volume_mult=1.5, reset_hour_utc=0):
+    n = int(lookback)
+    vol = df.volume.astype(float)
+    real = "buy_volume" in df.columns and float(df["buy_volume"].sum()) > 0
+    if real:
+        buy = df["buy_volume"].astype(float).clip(lower=0).combine(vol, min)
+    else:
+        rng = (df.high - df.low).replace(0, np.nan)
+        clv = ((df.close - df.low) / rng).fillna(0.5)
+        buy = vol * clv
+    sell = vol - buy
+    delta = buy - sell
+    ratio = (delta / vol.replace(0, np.nan)).fillna(0.0)
+    session = (df.index - pd.Timedelta(hours=int(reset_hour_utc))).floor("1D")
+    cvd = delta.groupby(session.values).cumsum()
+    dsum = delta.rolling(n, min_periods=n).sum()
+    cd = delta.cumsum().to_numpy()
+    lo, hi = df.low.to_numpy(), df.high.to_numpy()
+    m = len(df)
+    bull_div = np.zeros(m)
+    bear_div = np.zeros(m)
+    if m > n:
+        from numpy.lib.stride_tricks import sliding_window_view
+        wl = sliding_window_view(lo[:-1], n)  # window ending at i-1 for i = n..m-1
+        wh = sliding_window_view(hi[:-1], n)
+        jl = np.argmin(wl, axis=1) + np.arange(len(wl))
+        jh = np.argmax(wh, axis=1) + np.arange(len(wh))
+        i = np.arange(n, m)
+        bull_div[n:] = (lo[i] < lo[jl]) & (cd[i] > cd[jl])
+        bear_div[n:] = (hi[i] > hi[jh]) & (cd[i] < cd[jh])
+    prior_low = df.low.shift(1).rolling(n, min_periods=n).min()
+    prior_high = df.high.shift(1).rolling(n, min_periods=n).max()
+    big = vol > volume_mult * vol.rolling(n, min_periods=n).mean()
+    return {"buy_volume": _f(buy), "sell_volume": _f(sell), "delta": _f(delta), "delta_ratio": _f(ratio), "cvd": _f(cvd),
+            "delta_sum": _f(dsum), "bull_div": bull_div, "bear_div": bear_div,
+            "bull_absorb": _b((df.low < prior_low) & (delta > 0)), "bear_absorb": _b((df.high > prior_high) & (delta < 0)),
+            "aggressive_buy": _b((ratio >= ratio_threshold) & big), "aggressive_sell": _b((ratio <= -ratio_threshold) & big),
+            "real": np.full(m, 1.0 if real else 0.0)}
+
+
 @register("OBV", "On-Balance Volume", "Volume", "Cumulative signed volume.", [], ["value"])
 def _obv(df):
     return {"value": _f((np.sign(df.close.diff().fillna(0)) * df.volume).cumsum())}

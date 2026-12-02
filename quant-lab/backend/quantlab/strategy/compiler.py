@@ -74,6 +74,9 @@ def build_namespace(df: pd.DataFrame, base_tf: str, spec: dict) -> tuple[dict[st
         "hl2": ((df.high + df.low) / 2).to_numpy(float), "hlc3": ((df.high + df.low + df.close) / 3).to_numpy(float),
         "bar_index": np.arange(len(df), dtype=float),
     }
+    if "buy_volume" in df:
+        ns["buy_volume"] = df.buy_volume.to_numpy(float)
+        ns["sell_volume"] = (df.volume - df.buy_volume).to_numpy(float)
     plots: dict[str, dict] = {}
     meta: dict[str, dict] = {}
     htf_cache: dict[str, pd.DataFrame] = {}
