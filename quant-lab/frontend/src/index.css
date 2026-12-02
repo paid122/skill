@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+html, body, #root { height: 100%; }
+body { @apply bg-canvas text-ink font-sans antialiased; font-size: 13px; }
+.num { font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+::selection { background: #FCE7F3; }
+*:focus-visible { outline: 2px solid #DB2777; outline-offset: 1px; }
+input, select, textarea { @apply bg-white border border-line rounded px-2 py-1 text-[12.5px] outline-none; }
+input:focus, select:focus, textarea:focus { @apply border-ink; }
+input[type="checkbox"] { accent-color: #DB2777; }
+.scroll-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 4px; }
+table.data { @apply w-full border-collapse; }
+table.data th { @apply text-left font-medium text-sub px-2 py-1.5 border-b border-line bg-white sticky top-0 z-10 whitespace-nowrap text-[11.5px]; }
+table.data td { @apply px-2 py-1 border-b border-hair whitespace-nowrap; }
+table.data tr.clickable:hover td { @apply bg-bull-soft/40 cursor-pointer; }
+table.data tr.active td { @apply bg-bull-soft/70; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

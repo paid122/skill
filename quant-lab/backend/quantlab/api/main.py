@@ -171,7 +171,7 @@ def delete_dataset(ds_id: str):
 
 
 def _candles(df: pd.DataFrame) -> list:
-    t = (df.index.asi8 // 10**9).tolist()
+    t = (df.index.as_unit("ns").asi8 // 10**9).tolist()
     return [list(x) for x in zip(t, df.open.tolist(), df.high.tolist(), df.low.tolist(), df.close.tolist(), df.volume.tolist())]
 
 
@@ -191,7 +191,7 @@ def dataset_summary(ds_id: str):
     df = db.load_frame(ds_id)
     r = np.log(df.close).diff().dropna()
     step = max(1, len(df) // 2000)
-    gaps = np.diff(df.index.asi8) / 1e9 / tf_seconds(d.timeframe)
+    gaps = np.diff(df.index.as_unit("ns").asi8) / 1e9 / tf_seconds(d.timeframe)
     return _clean({"dataset": d.to_dict(), "close": {"time": [str(x) for x in df.index[::step]], "value": df.close.iloc[::step].tolist()},
                    "returns": {"mean": float(r.mean()), "std": float(r.std()), "skew": float(r.skew()), "kurt": float(r.kurt()),
                                "hist": np.histogram(r.clip(r.quantile(0.001), r.quantile(0.999)), bins=80)[0].tolist(),
@@ -377,7 +377,7 @@ def _bt_context(bid: str):
 
 def _plot_payload(sig, df_index, s, e):
     out = []
-    t = (df_index[s:e].asi8 // 10**9).tolist()
+    t = (df_index[s:e].as_unit("ns").asi8 // 10**9).tolist()
     for iid, outs in sig.plots.items():
         meta_ = sig.plot_meta.get(iid, {})
         series = {}
@@ -405,7 +405,7 @@ def backtest_chart(bid: str, start: str | None = None, end: str | None = None, c
         if e - s > limit:
             s = e - limit
     sig = ctx.signals
-    t = df.index.asi8 // 10**9
+    t = df.index.as_unit("ns").asi8 // 10**9
     marks = [{"time": int(t[i]), "kind": k} for k, arr in [("long_entry", sig.long_entry), ("short_entry", sig.short_entry),
                                                            ("long_exit", sig.long_exit), ("short_exit", sig.short_exit)]
              for i in np.nonzero(arr[s:e])[0] + s]
@@ -435,7 +435,7 @@ def replay(req: ReplayReq):
     k = len(ctx.df) - 1
     s = max(0, k - req.window + 1)
     sig = ctx.signals
-    t = ctx.df.index.asi8 // 10**9
+    t = ctx.df.index.as_unit("ns").asi8 // 10**9
     marks = [{"time": int(t[i]), "kind": kk} for kk, arr in [("long_entry", sig.long_entry), ("short_entry", sig.short_entry),
                                                             ("long_exit", sig.long_exit), ("short_exit", sig.short_exit)] for i in np.nonzero(arr[s:k + 1])[0] + s]
     res = ctx.result

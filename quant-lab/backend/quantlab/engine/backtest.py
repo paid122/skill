@@ -37,7 +37,7 @@ class ExecutionConfig:
     spread: float | None = None  # full spread, price units
     slippage: float = 0.0  # price units per market/stop fill
     commission_per_unit: float | None = None  # currency per unit per side
-    commission_pct: float = 0.0  # % of notional per side
+    commission_pct: float | None = None  # % of notional per side (None = instrument default)
     initial_capital: float = 100_000.0
     intrabar: str = "conservative"
     max_trades: int | None = None
@@ -52,7 +52,7 @@ class ExecutionConfig:
             "spread": (self.spread if self.spread is not None else spec.default_spread) * m,
             "slippage": self.slippage * m,
             "commission_per_unit": (self.commission_per_unit if self.commission_per_unit is not None else spec.default_commission) * m,
-            "commission_pct": self.commission_pct * m,
+            "commission_pct": (self.commission_pct if self.commission_pct is not None else spec.default_commission_pct) * m,
             "tick_size": spec.tick_size,
         }
 
@@ -165,7 +165,7 @@ def run_backtest(df: pd.DataFrame, sig: Signals, spec: dict, ex: ExecutionConfig
     atr_period = int(st.get("atr_period", 14) or 14)
     atr = rma(true_range(df), atr_period).to_numpy(float)
     trail_atr = rma(true_range(df), int(trail.get("atr_period", atr_period) or atr_period)).to_numpy(float)
-    dt_hours = np.diff(times.asi8) / 3.6e12 if n > 1 else np.array([0.0])
+    dt_hours = np.diff(times.as_unit("ns").asi8) / 3.6e12 if n > 1 else np.array([0.0])
 
     le, se, lx, sx = sig.long_entry, sig.short_entry, sig.long_exit, sig.short_exit
     diag = {"signals_long": int(le[start_idx:end].sum()), "signals_short": int(se[start_idx:end].sum()),

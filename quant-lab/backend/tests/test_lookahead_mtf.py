@@ -120,3 +120,14 @@ def test_compile_rules_basic(random_walk):
         assert ns["ema20"][k] > ns["ema50"][k] and ns["ema20"][k - 1] <= ns["ema50"][k - 1]
         assert ns["rsi"][k] > 50 and ns["volume"][k] > ns["vol"][k]
     assert not s.short_entry.any()
+
+
+def test_non_nanosecond_index_is_normalised(random_walk):
+    """pandas may load parquet indices at µs resolution; all time maths must still be in ns."""
+    from quantlab.data.loader import clean_ohlcv, infer_timeframe
+    df = random_walk.iloc[:300].copy()
+    df.index = df.index.as_unit("us")
+    out, rep = clean_ohlcv(df, "1h")
+    assert rep.inferred_timeframe == "1h" and rep.gaps == 0
+    assert out.index.as_unit("ns").asi8[0] // 10**9 == int(df.index[0].timestamp())
+    assert infer_timeframe(out.index) == "1h"

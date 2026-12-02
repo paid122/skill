@@ -153,7 +153,10 @@ def evaluate(trades: pd.DataFrame, metrics: dict, cost_sensitivity: list[dict] |
         dep = False
         for dim, d in regimes["dimensions"].items():
             rows = [x for x in d["rows"] if x["group"] != "unknown" and x["trades"] >= 5]
-            if rows:
+            if len(rows) == 1:
+                parts.append(f"{dim}: all qualifying trades fell in {rows[0]['group']} ({_fmt(rows[0]['expectancy_r'], 2)}R, n={rows[0]['trades']}), "
+                             "so performance in other conditions is untested")
+            elif rows:
                 best = max(rows, key=lambda x: x["expectancy_r"])
                 worst = min(rows, key=lambda x: x["expectancy_r"])
                 parts.append(f"{dim}: best {best['group']} ({_fmt(best['expectancy_r'], 2)}R, n={best['trades']}), worst {worst['group']} ({_fmt(worst['expectancy_r'], 2)}R, n={worst['trades']})")

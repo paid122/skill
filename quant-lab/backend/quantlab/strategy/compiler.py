@@ -56,7 +56,7 @@ def align_htf(base: pd.DataFrame, base_tf: str, htf_df: pd.DataFrame, htf_tf: st
     """
     avail = htf_df.index + pd.Timedelta(seconds=tf_seconds(htf_tf))
     decide = base.index + pd.Timedelta(seconds=tf_seconds(base_tf))
-    pos = np.searchsorted(avail.asi8, decide.asi8, side="right") - 1
+    pos = np.searchsorted(avail.as_unit("ns").asi8, decide.as_unit("ns").asi8, side="right") - 1
     out = {}
     for k, v in values.items():
         v = np.asarray(v, dtype=float)

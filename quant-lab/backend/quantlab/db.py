@@ -137,6 +137,7 @@ def load_frame(ds_id: str) -> pd.DataFrame:
     if not p.exists():
         raise FileNotFoundError(f"Dataset {ds_id} file missing")
     df = pd.read_parquet(p)
+    df.index = pd.DatetimeIndex(df.index).as_unit("ns")
     if len(_frame_cache) > 8:
         _frame_cache.clear()
     _frame_cache[ds_id] = df

@@ -83,7 +83,7 @@ def _parse_time(series: pd.Series, tz: str | None) -> pd.DatetimeIndex:
 def infer_timeframe(index: pd.DatetimeIndex) -> str | None:
     if len(index) < 3:
         return None
-    diffs = np.diff(index.asi8) / 1e9
+    diffs = np.diff(index.as_unit("ns").asi8) / 1e9
     diffs = diffs[diffs > 0]
     if len(diffs) == 0:
         return None
@@ -161,7 +161,7 @@ def clean_ohlcv(df: pd.DataFrame, timeframe: str | None = None) -> tuple[pd.Data
     rep.inferred_timeframe = infer_timeframe(df.index)
     if tf:
         step = tf_seconds(tf)
-        d = np.diff(df.index.asi8) / 1e9
+        d = np.diff(df.index.as_unit("ns").asi8) / 1e9
         if tf == "1d":
             gaps = d > 4 * 86400  # weekends/holidays are normal for daily data
         else:
@@ -178,6 +178,8 @@ def clean_ohlcv(df: pd.DataFrame, timeframe: str | None = None) -> tuple[pd.Data
         rep.warnings.append(f"{rep.ohlc_violations_fixed} bars had high/low inconsistent with open/close")
     if rep.zero_volume_bars > 0.5 * len(df):
         rep.warnings.append("Most bars have zero volume: volume-based rules will be unreliable")
+    df.index = pd.DatetimeIndex(df.index).as_unit("ns")
+    df.index.name = "time"
     rep.rows = len(df)
     rep.start = str(df.index[0])
     rep.end = str(df.index[-1])
@@ -190,11 +192,13 @@ def resample_ohlcv(df: pd.DataFrame, target_tf: str) -> pd.DataFrame:
     agg = df.resample(rule, label="left", closed="left").agg(
         {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}
     )
-    return agg.dropna(subset=["open", "high", "low", "close"])
+    agg = agg.dropna(subset=["open", "high", "low", "close"])
+    agg.index = pd.DatetimeIndex(agg.index).as_unit("ns")
+    return agg
 
 
 def data_hash(df: pd.DataFrame) -> str:
     h = hashlib.sha256()
-    h.update(np.ascontiguousarray(df.index.asi8).tobytes())
+    h.update(np.ascontiguousarray(df.index.as_unit("ns").asi8).tobytes())
     h.update(np.ascontiguousarray(df[["open", "high", "low", "close", "volume"]].to_numpy(np.float64)).tobytes())
     return h.hexdigest()[:16]

@@ -18,6 +18,7 @@ class InstrumentSpec:
     default_spread: float  # in price units
     default_commission: float  # currency per unit per side
     description: str
+    default_commission_pct: float = 0.0  # % of notional per side
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -31,9 +32,9 @@ INSTRUMENTS: dict[str, InstrumentSpec] = {
     "MNQ": InstrumentSpec("MNQ", "future", 2.0, 0.25, "contract", 0.25, 0.62, "CME Micro E-mini Nasdaq-100"),
     "ES": InstrumentSpec("ES", "future", 50.0, 0.25, "contract", 0.25, 2.25, "CME E-mini S&P 500 futures"),
     "MES": InstrumentSpec("MES", "future", 5.0, 0.25, "contract", 0.25, 0.62, "CME Micro E-mini S&P 500"),
-    "FOREX": InstrumentSpec("FOREX", "forex", 100000.0, 0.00001, "standard lot", 0.00010, 3.5, "Generic FX major, 1 lot = 100k base"),
-    "FOREX_JPY": InstrumentSpec("FOREX_JPY", "forex", 1000.0, 0.001, "standard lot", 0.010, 3.5, "JPY-quoted FX pair, 1 lot = 100k base (approx.)"),
-    "CRYPTO": InstrumentSpec("CRYPTO", "crypto", 1.0, 0.01, "coin", 0.0, 0.0, "Spot crypto, commission usually % of notional"),
+    "FOREX": InstrumentSpec("FOREX", "forex", 100000.0, 0.00001, "standard lot", 0.00010, 3.5, "USD-quoted FX major (EURUSD, GBPUSD…), 1 lot = 100k base; P&L in USD"),
+    "FOREX_JPY": InstrumentSpec("FOREX_JPY", "forex", 100000.0, 0.001, "standard lot", 0.010, 3.5, "JPY-quoted FX pair, 1 lot = 100k base; P&L in JPY (quote currency)"),
+    "CRYPTO": InstrumentSpec("CRYPTO", "crypto", 1.0, 0.01, "coin", 0.0, 0.0, "Spot crypto; default 0.10% taker fee per side, spread set per pair", 0.10),
     "STOCK": InstrumentSpec("STOCK", "equity", 1.0, 0.01, "share", 0.01, 0.005, "Cash equity"),
 }
 
