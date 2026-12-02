@@ -3,7 +3,7 @@ import { api, Backtest, Dataset, Dict, Meta, Spec, Strategy } from "./api";
 
 export type Page =
   | "overview" | "builder" | "backtester" | "chart" | "replay" | "montecarlo" | "stats"
-  | "compare" | "optimize" | "regimes" | "portfolio" | "data" | "reports";
+  | "compare" | "optimize" | "regimes" | "portfolio" | "forward" | "data" | "reports";
 
 interface Toast { id: number; text: string; tone: "ok" | "err" }
 

@@ -105,6 +105,13 @@ class YahooProvider:
         if timeframe == "1d":
             df.index = df.index.normalize()
             df = df[~df.index.duplicated(keep="last")]
+        else:
+            # Yahoo appends the live, still-forming bar with an off-grid timestamp (e.g. 19:55:50): drop it,
+            # together with any bar whose period has not finished yet
+            step = {"1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 3600}[timeframe]
+            secs = df.index.as_unit("ns").asi8 // 10**9
+            now = pd.Timestamp.now(tz="UTC").tz_localize(None)
+            df = df[(secs % 60 == 0) & (df.index + pd.Timedelta(seconds=step) <= now)]
         return df
 
 
@@ -233,7 +240,87 @@ class TwelveDataProvider:
         return _to_frame(rows).sort_index()
 
 
-PROVIDERS = {p.id: p for p in [YahooProvider(), BinanceProvider(), PolygonProvider(), TwelveDataProvider()]}
+# --------------------------------------------------------------------------- Dukascopy
+class DukascopyProvider:
+    """Free historical candles from Dukascopy Bank's public datafeed (real spot XAUUSD / FX, back to ~2003).
+
+    One LZMA-compressed file per UTC day of 1-minute BID candles:
+      https://datafeed.dukascopy.com/datafeed/{SYM}/{YYYY}/{MM-1:02d}/{DD:02d}/BID_candles_min_1.bi5
+    Each record is 24 bytes, big-endian: seconds-from-midnight (u32), open, close, low, high (u32, price × scale),
+    volume (f32). Higher timeframes are built by resampling the 1-minute bars.
+    """
+    id = "dukascopy"
+    BASE = "https://datafeed.dukascopy.com/datafeed"
+    SCALE = {"XAUUSD": 1000, "XAGUSD": 1000, "EURUSD": 100000, "GBPUSD": 100000, "AUDUSD": 100000, "NZDUSD": 100000,
+             "USDCAD": 100000, "USDCHF": 100000, "EURGBP": 100000, "USDJPY": 1000, "EURJPY": 1000, "GBPJPY": 1000}
+
+    def info(self) -> ProviderInfo:
+        return ProviderInfo(
+            self.id, "Dukascopy historical datafeed", ["metals", "forex"], ["1m", "5m", "15m", "30m", "1h", "4h", "1d"], False, None, True,
+            "No key required. Real spot XAUUSD and FX majors back to ~2003 (bid prices, UTC). Downloads one file per day, so "
+            "several years take a few minutes. Volume is Dukascopy's own tick volume. If downloads fail, your network may block "
+            "datafeed.dukascopy.com — use a MetaTrader CSV export instead.",
+            list(self.SCALE),
+        )
+
+    @staticmethod
+    def decode(raw: bytes, day: datetime, scale: int) -> list[tuple]:
+        import lzma
+        import struct
+        if not raw:
+            return []
+        data = lzma.decompress(raw)
+        out = []
+        base = int(day.replace(tzinfo=timezone.utc).timestamp())
+        for off in range(0, len(data) - len(data) % 24, 24):
+            t, o, c, lo, h, v = struct.unpack(">IIIIIf", data[off:off + 24])
+            out.append((base + t, o / scale, h / scale, lo / scale, c / scale, float(v)))
+        return out
+
+    def fetch(self, symbol: str, timeframe: str, start: datetime, end: datetime) -> pd.DataFrame:
+        from concurrent.futures import ThreadPoolExecutor
+        sym = symbol.upper().replace("/", "")
+        if sym not in self.SCALE:
+            raise ProviderError(f"Dukascopy symbol {sym} not configured. Supported: {', '.join(self.SCALE)}")
+        scale = self.SCALE[sym]
+        days = pd.date_range(pd.Timestamp(start).normalize(), pd.Timestamp(end).normalize(), freq="D")
+        if len(days) > 366 * 25:
+            raise ProviderError("Range too long (max 25 years per download)")
+
+        def one(d):
+            url = f"{self.BASE}/{sym}/{d.year}/{d.month - 1:02d}/{d.day:02d}/BID_candles_min_1.bi5"
+            for attempt in range(4):
+                try:
+                    r = client.get(url)
+                    if r.status_code == 404:
+                        return []
+                    r.raise_for_status()
+                    return self.decode(r.content, d.to_pydatetime(), scale)
+                except Exception as e:  # noqa: BLE001
+                    if attempt == 3:
+                        raise ProviderError(f"Dukascopy download failed for {d.date()}: {e}") from e
+                    time.sleep(1.5 * (attempt + 1))
+            return []
+
+        with httpx.Client(timeout=30, headers=UA) as client, ThreadPoolExecutor(max_workers=8) as pool:
+            rows = [r for chunk in pool.map(one, days) for r in chunk]
+        if not rows:
+            raise ProviderError("Dukascopy returned no data for that range")
+        df = _to_frame(rows)
+        df = df[(df.index >= pd.Timestamp(start)) & (df.index < pd.Timestamp(end) + pd.Timedelta(days=1))]
+        # Dukascopy writes flat zero-volume minutes over weekends/holidays: drop them, they are not traded bars
+        flat = (df.volume <= 0) & (df.high == df.low)
+        df = df[~flat]
+        med = float(df.close.median())
+        if sym == "XAUUSD" and not (200 < med < 20000):
+            raise ProviderError(f"Price scale check failed (median {med}); refusing to store possibly mis-scaled data")
+        if timeframe != "1m":
+            from .loader import resample_ohlcv
+            df = resample_ohlcv(df, timeframe)
+        return df
+
+
+PROVIDERS = {p.id: p for p in [YahooProvider(), BinanceProvider(), DukascopyProvider(), PolygonProvider(), TwelveDataProvider()]}
 
 
 def fetch(provider: str, symbol: str, timeframe: str, start: datetime, end: datetime) -> pd.DataFrame:

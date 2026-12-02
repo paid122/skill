@@ -79,6 +79,12 @@ export const api = {
   optimization: (id: string) => req("GET", `/api/optimizations/${id}`),
   portfolio: (b: Dict) => req("POST", "/api/portfolio", b),
   preview: (b: Dict) => req("POST", "/api/chart/preview", b),
+  forwardTests: () => req<Dict[]>("GET", "/api/forwardtests"),
+  forwardTest: (id: string) => req("GET", `/api/forwardtests/${id}`),
+  createForward: (b: Dict) => req("POST", "/api/forwardtests", b),
+  updateForward: (id: string) => req("POST", `/api/forwardtests/${id}/update`),
+  forwardStatus: (id: string, status: string) => req("POST", `/api/forwardtests/${id}/status`, { status }),
+  deleteForward: (id: string) => req("DELETE", `/api/forwardtests/${id}`),
 };
 
 function clean(p: Dict): Record<string, string> {

@@ -766,6 +766,152 @@ def chart_preview(req: PreviewReq):
     return _clean({"timeframe": tf, "candles": _candles(df.iloc[s:e]), **pl})
 
 
+# ================================================================== forward testing
+import threading  # noqa: E402
+
+from ..analytics import forward as fwd  # noqa: E402
+
+_fw_lock = threading.Lock()
+
+
+class ForwardReq(BaseModel):
+    name: str = ""
+    strategy_id: str | None = None
+    spec: dict | None = None
+    provider: str = "yahoo"
+    symbol: str = "MGC=F"
+    timeframe: str = "5m"
+    instrument: str = "MGC"
+    execution: dict = {}
+    baseline_backtest_id: str | None = None
+
+
+def _forward_update(fid: str) -> dict:
+    with _fw_lock:
+        ft = _get(db.ForwardTest, fid)
+        now = fwd.utcnow()
+        frozen = pd.Timestamp(ft.frozen_at)
+        bars_id = f"fwbars_{fid}"
+        stored = db.load_frame(bars_id) if db.frame_exists(bars_id) else None
+        since = stored.index[-1] if stored is not None and len(stored) else frozen - pd.Timedelta(days=fwd.WARMUP_DAYS)
+        error = None
+        try:
+            new = fwd.fetch_new(ft.provider, ft.symbol, ft.timeframe, since, now)
+            bars = fwd.merge_bars(stored, new)
+            db.save_frame_fresh(bars_id, bars)
+        except Exception as e:  # keep the stored history; report the problem
+            error = f"{type(e).__name__}: {e}"
+            bars = stored
+        prev = db.load_result(fid)["trades"] if db.STORAGE.joinpath("results", f"{fid}.json.gz").exists() else []
+        base_r = None
+        if ft.baseline_backtest_id:
+            try:
+                base_r = np.array([t["r_multiple"] for t in db.load_result(ft.baseline_backtest_id)["trades"]], dtype=float)
+            except FileNotFoundError:
+                base_r = None
+        if bars is None or bars.empty:
+            res = {"trades": prev, "position": None, "metrics": {"total_trades": 0}, "comparison": None, "bars": 0, "note": "No data yet"}
+        else:
+            execution = {"instrument": ft.instrument, **(ft.execution or {})}
+            res = fwd.evaluate(bars, ft.timeframe, ft.spec, execution, frozen, prev, base_r, now)
+        res = _clean(res)
+        db.save_result(fid, res)
+        with S() as s:
+            o = s.get(db.ForwardTest, fid)
+            o.last_update = str(now)
+            o.last_error = error
+            m = res.get("metrics") or {}
+            o.summary = {"trades": m.get("total_trades", 0), "net_r": m.get("net_r"), "expectancy_r": m.get("expectancy_r"),
+                         "last_bar": res.get("last_bar"), "open_position": bool(res.get("position"))}
+            s.commit()
+        return res
+
+
+@app.post("/api/forwardtests")
+def create_forward(req: ForwardReq):
+    spec, sid, _ = _resolve_spec(req.strategy_id, req.spec)
+    if req.provider not in providers.PROVIDERS:
+        raise ValueError(f"Unknown provider {req.provider}")
+    ft = db.ForwardTest(id=db.new_id("fw"), name=req.name or f"{spec.get('name')} · {req.symbol} live", strategy_id=sid,
+                        spec=copy.deepcopy(spec), frozen_at=str(fwd.utcnow().floor("min")), provider=req.provider, symbol=req.symbol,
+                        timeframe=req.timeframe, instrument=req.instrument, execution=req.execution or {},
+                        baseline_backtest_id=req.baseline_backtest_id, status="active", summary={})
+    with S() as s:
+        s.add(ft)
+        s.commit()
+    res = _forward_update(ft.id)
+    return {"forward": _get(db.ForwardTest, ft.id).to_dict(), **res}
+
+
+@app.get("/api/forwardtests")
+def list_forward():
+    with S() as s:
+        return [x.to_dict() for x in s.query(db.ForwardTest).order_by(db.ForwardTest.created_at.desc()).all()]
+
+
+@app.get("/api/forwardtests/{fid}")
+def get_forward(fid: str):
+    ft = _get(db.ForwardTest, fid)
+    try:
+        res = db.load_result(fid)
+    except FileNotFoundError:
+        res = {}
+    return {"forward": ft.to_dict(), **res}
+
+
+@app.post("/api/forwardtests/{fid}/update")
+def update_forward(fid: str):
+    res = _forward_update(fid)
+    return {"forward": _get(db.ForwardTest, fid).to_dict(), **res}
+
+
+@app.post("/api/forwardtests/{fid}/status")
+def set_forward_status(fid: str, body: dict):
+    with S() as s:
+        o = s.get(db.ForwardTest, fid)
+        if not o:
+            raise HTTPException(404, "not found")
+        o.status = "active" if body.get("status") == "active" else "stopped"
+        s.commit()
+        return o.to_dict()
+
+
+@app.delete("/api/forwardtests/{fid}")
+def delete_forward(fid: str):
+    with S() as s:
+        o = s.get(db.ForwardTest, fid)
+        if o:
+            s.delete(o)
+            s.commit()
+    db.drop_result(fid)
+    db.drop_frame(f"fwbars_{fid}")
+    return {"ok": True}
+
+
+def _forward_loop():
+    import time as _t
+    while True:
+        _t.sleep(300)
+        try:
+            with S() as s:
+                ids = [x.id for x in s.query(db.ForwardTest).filter(db.ForwardTest.status == "active").all()]
+            for fid in ids:
+                try:
+                    _forward_update(fid)
+                except Exception:  # noqa: BLE001 - one failing test must not stop the others
+                    pass
+        except Exception:  # noqa: BLE001
+            pass
+
+
+@app.on_event("startup")
+def _start_forward_loop():
+    import os
+    if os.environ.get("QUANTLAB_DISABLE_FORWARD_LOOP"):
+        return
+    threading.Thread(target=_forward_loop, daemon=True, name="forward-tests").start()
+
+
 # ================================================================== static frontend
 DIST = Path(__file__).resolve().parents[3] / "frontend" / "dist"
 if DIST.exists():

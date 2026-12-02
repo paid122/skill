@@ -77,7 +77,11 @@ def _parse_time(series: pd.Series, tz: str | None) -> pd.DatetimeIndex:
         idx = pd.to_datetime(s, utc=False, errors="coerce", format="mixed")
         if idx.isna().all():
             raise DataValidationError("Could not parse any timestamps")
-        if getattr(idx.dt, "tz", None) is None:
+        if getattr(idx.dt, "tz", None) is None and tz in ("MT_SERVER", "mt_server"):
+            # typical MetaTrader broker server time: GMT+2 (winter) / GMT+3 (summer), switching with US DST,
+            # i.e. New York time + 7 hours
+            idx = (idx - pd.Timedelta(hours=7)).dt.tz_localize("America/New_York", ambiguous="NaT", nonexistent="NaT")
+        elif getattr(idx.dt, "tz", None) is None:
             idx = idx.dt.tz_localize(tz or "UTC", ambiguous="NaT", nonexistent="NaT")
         idx = idx.dt.tz_convert("UTC")
     return pd.DatetimeIndex(idx).tz_localize(None)
@@ -105,7 +109,29 @@ def read_csv_bytes(raw: bytes, source_tz: str | None = None) -> pd.DataFrame:
         sep = ";"
     elif sample.count("\t") > sample.count(","):
         sep = "\t"
-    df = pd.read_csv(io.StringIO(text), sep=sep)
+    first = text.lstrip().split("\n", 1)[0]
+    first_field = first.split(sep)[0].strip().strip('"')
+    headerless = bool(first_field) and (first_field[0].isdigit())
+    if headerless:
+        # MetaTrader 4 history export: date,time,open,high,low,close,volume (no header)
+        df = pd.read_csv(io.StringIO(text), sep=sep, header=None)
+        n = df.shape[1]
+        names = {7: ["date", "time", "open", "high", "low", "close", "volume"],
+                 6: ["time", "open", "high", "low", "close", "volume"],
+                 5: ["time", "open", "high", "low", "close"]}.get(n)
+        if names is None:
+            if n > 7:
+                names = ["date", "time", "open", "high", "low", "close", "volume"] + [f"extra{i}" for i in range(n - 7)]
+            else:
+                raise DataValidationError(f"Headerless file with {n} columns: expected date,time,open,high,low,close,volume")
+        df.columns = names
+    else:
+        df = pd.read_csv(io.StringIO(text), sep=sep)
+        # MetaTrader 5 export headers look like <DATE> <TIME> <OPEN> ... <TICKVOL> <VOL> <SPREAD>
+        df.columns = [str(c).strip().strip("<>").strip() for c in df.columns]
+        lower = {c.lower(): c for c in df.columns}
+        if "vol" in lower and "tickvol" in lower and float(pd.to_numeric(df[lower["vol"]], errors="coerce").fillna(0).abs().sum()) == 0:
+            df = df.drop(columns=[lower["vol"]])  # real volume empty for OTC gold: use tick volume
     cols = list(df.columns)
     # MetaTrader style separate date + time columns
     if _find_column(cols, "time") is None or (

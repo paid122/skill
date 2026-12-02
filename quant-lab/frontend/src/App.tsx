@@ -14,6 +14,7 @@ import Regimes from "./pages/Regimes";
 import Portfolio from "./pages/Portfolio";
 import Data from "./pages/Data";
 import Reports from "./pages/Reports";
+import Forward from "./pages/Forward";
 
 const ICON: Record<string, string> = {
   overview: "M3 3h7v7H3zM14 3h7v4h-7zM14 11h7v10h-7zM3 14h7v7H3z",
@@ -29,6 +30,7 @@ const ICON: Record<string, string> = {
   portfolio: "M12 3a9 9 0 1 0 9 9h-9z M14 2v8h8a8 8 0 0 0-8-8z",
   data: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
   reports: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7",
+  forward: "M12 3a9 9 0 1 0 9 9M12 7v5l3 2M17 3h4v4M21 3l-6 6",
 };
 
 const NAV: { id: Page; label: string; group: string }[] = [
@@ -43,13 +45,14 @@ const NAV: { id: Page; label: string; group: string }[] = [
   { id: "optimize", label: "Parameter Optimization", group: "Robustness" },
   { id: "regimes", label: "Market Regimes", group: "Robustness" },
   { id: "portfolio", label: "Portfolio Analysis", group: "Robustness" },
+  { id: "forward", label: "Forward Test", group: "Robustness" },
   { id: "data", label: "Data Management", group: "Workspace" },
   { id: "reports", label: "Research Reports", group: "Workspace" },
 ];
 
 const PAGES: Record<Page, () => JSX.Element> = {
   overview: Overview, builder: Builder, backtester: Backtester, chart: ChartPage, replay: Replay, montecarlo: MonteCarlo,
-  stats: Stats, compare: Compare, optimize: Optimize, regimes: Regimes, portfolio: Portfolio, data: Data, reports: Reports,
+  stats: Stats, compare: Compare, optimize: Optimize, regimes: Regimes, portfolio: Portfolio, forward: Forward, data: Data, reports: Reports,
 };
 
 export default function App() {
@@ -60,7 +63,7 @@ export default function App() {
   const groups = Array.from(new Set(NAV.map((n) => n.group)));
   const toggle = () => { setCollapsed(!collapsed); localStorage.setItem("ql.collapsed", collapsed ? "0" : "1"); };
   const current = NAV.find((n) => n.id === page);
-  const showBtPicker = !["builder", "data", "compare", "portfolio", "overview"].includes(page);
+  const showBtPicker = !["builder", "data", "compare", "portfolio", "overview", "forward"].includes(page);
 
   return (
     <div className="h-full flex">

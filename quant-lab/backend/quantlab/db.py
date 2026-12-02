@@ -117,6 +117,29 @@ class Optimization(Base):
                 "dataset_id": self.dataset_id, "data_hash": self.data_hash, "config": self.config, "summary": self.summary}
 
 
+class ForwardTest(Base):
+    __tablename__ = "forward_tests"
+    id = Column(String, primary_key=True)
+    created_at = Column(DateTime, default=now)
+    name = Column(String)
+    strategy_id = Column(String, nullable=True)
+    spec = Column(JSON)  # frozen snapshot
+    frozen_at = Column(String)
+    provider = Column(String)
+    symbol = Column(String)
+    timeframe = Column(String)
+    instrument = Column(String)
+    execution = Column(JSON)
+    baseline_backtest_id = Column(String, nullable=True)
+    status = Column(String, default="active")
+    last_update = Column(String, nullable=True)
+    last_error = Column(Text, nullable=True)
+    summary = Column(JSON)
+
+    def to_dict(self):
+        return {c.name: (getattr(self, c.name).isoformat() if isinstance(getattr(self, c.name), datetime) else getattr(self, c.name)) for c in self.__table__.columns}
+
+
 Base.metadata.create_all(engine)
 
 ENGINE_VERSION = "1.0.0"
@@ -142,6 +165,15 @@ def load_frame(ds_id: str) -> pd.DataFrame:
         _frame_cache.clear()
     _frame_cache[ds_id] = df
     return df
+
+
+def save_frame_fresh(ds_id: str, df: pd.DataFrame) -> None:
+    save_frame(ds_id, df)
+    _frame_cache.pop(ds_id, None)
+
+
+def frame_exists(ds_id: str) -> bool:
+    return (STORAGE / "datasets" / f"{ds_id}.parquet").exists()
 
 
 def drop_frame(ds_id: str):

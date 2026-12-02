@@ -94,8 +94,15 @@ export default function Data() {
               </Field>
               <Field label="Symbol"><input value={csv.symbol} placeholder={file?.name.replace(/\.[^.]+$/, "")} onChange={(e) => setCsv({ ...csv, symbol: e.target.value })} /></Field>
               <Field label="Timeframe"><Select value={csv.timeframe} onChange={(v) => setCsv({ ...csv, timeframe: v })} options={[{ value: "", label: "auto-detect" }, ...(meta?.timeframes || []).map((t) => ({ value: t, label: t }))]} /></Field>
-              <Field label="Source time zone" hint="Naive timestamps are interpreted in this zone, then converted to UTC">
-                <input value={csv.source_tz} onChange={(e) => setCsv({ ...csv, source_tz: e.target.value })} placeholder="UTC, America/New_York, Etc/GMT-2" />
+              <Field label="Source time zone" hint="MetaTrader exports are in broker server time: choose 'MetaTrader server time' (GMT+2 winter / GMT+3 summer) unless your broker uses something else">
+                <select value={csv.source_tz} onChange={(e) => setCsv({ ...csv, source_tz: e.target.value })}>
+                  <option value="UTC">UTC</option>
+                  <option value="MT_SERVER">MetaTrader server time (GMT+2/+3)</option>
+                  <option value="America/New_York">New York</option>
+                  <option value="Europe/London">London</option>
+                  <option value="Etc/GMT-2">Fixed GMT+2</option>
+                  <option value="Etc/GMT-3">Fixed GMT+3</option>
+                </select>
               </Field>
               <Field label="Instrument spec"><Select value={csv.instrument} onChange={(v) => setCsv({ ...csv, instrument: v })} options={instruments} /></Field>
               <div className="col-span-2 flex items-center gap-3 pt-1">

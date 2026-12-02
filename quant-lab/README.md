@@ -48,9 +48,10 @@ The suite has 80 tests. They cover win rate, expectancy, profit factor, drawdown
 |---|---|---|
 | Yahoo Finance (public chart endpoint) | none | Stocks, futures (`GC=F`, `MGC=F`, `NQ=F`, `ES=F`), FX (`EURUSD=X`), crypto. Intraday history is limited by Yahoo: 1m ≈ 7 days, 5–30m ≈ 60 days, 1h ≈ 730 days. 4h is resampled from 1h. Futures are continuous front-month and **not back-adjusted**, so roll gaps exist. |
 | Binance public data (`data-api.binance.vision`) | none | Full spot kline history for crypto pairs. The still-forming candle is dropped. |
+| Dukascopy historical datafeed | none | Real spot **XAUUSD** and FX majors back to ~2003, 1-minute bid candles resampled to any timeframe. One file per day, so years take a few minutes. Decoder is unit-tested, but live downloads could **not be exercised from the development environment** (host blocked there). |
 | Polygon.io | `POLYGON_API_KEY` | Stocks, FX (`C:XAUUSD`), crypto. Implemented against the documented REST API but **not exercised here because no key was available**. |
 | Twelve Data | `TWELVEDATA_API_KEY` | Good for `XAU/USD` and FX intraday. Implemented to spec but **not exercised here (no key)**. |
-| CSV upload | none | Flexible columns (time/date, open, high, low, close, volume). Accepts epoch s/ms or ISO timestamps, MetaTrader date+time columns, and a configurable source time zone. |
+| CSV upload | none | Flexible columns (time/date, open, high, low, close, volume, optional buy_volume). Accepts epoch s/ms or ISO timestamps, **MetaTrader 4 (headerless) and MetaTrader 5 (`<DATE>`/`<TIME>`) exports**, and a source time zone including "MetaTrader server time" (GMT+2 winter / GMT+3 summer). |
 
 To use a keyed provider, export the variable before starting the backend. The Data page shows which providers are configured. To add another provider, write a class with `info()` and `fetch()` in `backend/quantlab/data/providers.py` and register it in `PROVIDERS`.
 
@@ -128,6 +129,18 @@ Python-level sandboxes are defence in depth, not a security boundary. For a mult
   Walk-forward runs rolling or anchored windows and stitches the out-of-sample trades together.
 * **Regimes**: each bar is labelled causally (ADX trend or range, ATR-percentile volatility, MA position and slope for direction). A trade takes the regime of its signal bar. A Kruskal-Wallis test checks for regime dependence. Regime labels are descriptive, not forecasts.
 * **Portfolio**: daily R is booked at exit and allocated by equal weight, inverse volatility, equal risk contribution or custom weights. The output covers correlation, risk contribution, diversification ratio, and portfolio Sharpe and drawdown.
+
+## Forward testing
+
+The **Forward Test** page freezes a saved strategy at the moment you start it and paper-trades it on live candles: MGC=F or GC=F from Yahoo, or PAXGUSDT from Binance.
+
+- The server fetches new **completed** candles every 5 minutes. Yahoo's still-forming, off-grid bar is dropped.
+- Candles are stored in the test's own store, which keeps growing past Yahoo's 60-day limit. A stored candle is **never overwritten**, so vendor revisions can't improve past results.
+- Each trade records when the server first saw it.
+- Forward results are compared with a chosen baseline backtest: forward expectancy against historical expectancy, and a 5–95% bootstrap band of what the backtest predicted for the same number of trades.
+- The server must be running for updates. Candles missed while it was off are filled in on the next update; they are still out of sample because the rules were frozen first.
+
+Set `QUANTLAB_DISABLE_FORWARD_LOOP=1` to turn off the background updater.
 
 ## Exports
 

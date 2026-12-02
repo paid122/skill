@@ -172,3 +172,29 @@ def test_suspect_print_flagged():
     rows[60] = (90.0, 100.9, 90.0, 100.8)  # spike open that instantly reverts
     _, rep = clean_ohlcv(make_bars(rows, freq="5min"), "5m")
     assert rep.suspect_prints == 1 and "likely bad prints" in " ".join(rep.warnings)
+
+
+def test_dukascopy_record_decoding():
+    """Decoder for Dukascopy .bi5 candle files (LZMA 'alone' + 24-byte big-endian records)."""
+    import lzma
+    import struct
+    from datetime import datetime
+    from quantlab.data.providers import DukascopyProvider
+    recs = struct.pack(">IIIIIf", 0, 2050120, 2050500, 2049800, 2051000, 12.5) + struct.pack(">IIIIIf", 60, 2050500, 2050700, 2050100, 2050900, 3.0)
+    raw = lzma.compress(recs, format=lzma.FORMAT_ALONE)
+    rows = DukascopyProvider.decode(raw, datetime(2024, 1, 15), 1000)
+    assert rows[0][1:] == (2050.12, 2051.0, 2049.8, 2050.5, 12.5)  # open, high, low, close, volume
+    assert rows[1][0] - rows[0][0] == 60 and rows[1][4] == 2050.7
+    import calendar
+    assert rows[0][0] == calendar.timegm((2024, 1, 15, 0, 0, 0))
+
+
+def test_metatrader_exports_parse():
+    from quantlab.data.loader import read_csv_bytes
+    mt5 = ("<DATE>\t<TIME>\t<OPEN>\t<HIGH>\t<LOW>\t<CLOSE>\t<TICKVOL>\t<VOL>\t<SPREAD>\n"
+           "2024.07.15\t10:00:00\t2050.1\t2051\t2049.8\t2050.5\t120\t0\t15\n2024.07.15\t10:05:00\t2050.5\t2050.9\t2050.1\t2050.7\t98\t0\t15\n")
+    d = read_csv_bytes(mt5.encode(), "MT_SERVER")
+    assert str(d.index[0]) == "2024-07-15 07:00:00" and d.volume.iloc[0] == 120
+    mt4 = "2024.01.15,10:00,1,2,0.5,1.5,7\n2024.01.15,10:05,1,2,0.5,1.5,8\n"
+    d = read_csv_bytes(mt4.encode(), "MT_SERVER")
+    assert str(d.index[0]) == "2024-01-15 08:00:00" and d.volume.iloc[1] == 8
