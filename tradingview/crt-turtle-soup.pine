@@ -1,0 +1,140 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © ledgrjournal
+//
+// CRT + Turtle Soup
+// 1. Marks the previous day's high and low (PDH / PDL).
+// 2. Marks the previous 4H candle as the CRT range: its high and low, and the candle itself as Accumulation.
+// 3. Waits for Manipulation: the next 4H candle trading through the CRT high or low.
+// 4. Marks a Turtle Soup: after the sweep, the first candle on your chart whose body closes back inside the range,
+//    with the manipulation extreme (invalidation) and the other side of the range (distribution target).
+// Use it on a lower timeframe than the CRT candle (for example 5m or 15m with 4H CRT).
+// A charting tool, not financial advice. It marks price action; it doesn't predict anything.
+
+//@version=6
+indicator("CRT + Turtle Soup [LEDGR]", "CRT TS", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500)
+
+// ───────────────────────────── inputs
+htf       = input.timeframe("240", "CRT candle timeframe", group = "CRT")
+bodyRule  = input.bool(true, "Turtle soup needs the whole candle body back inside", group = "CRT", tooltip = "On: the candle's open and close are both back inside the CRT range. Off: only the close.")
+showAcc   = input.bool(true, "Show accumulation box", group = "CRT")
+showTS    = input.bool(true, "Show turtle soup stop and target", group = "CRT")
+showDaily = input.bool(true, "Show previous day high / low", group = "Daily")
+
+cDaily = input.color(color.new(#f5c542, 0), "Previous day levels", group = "Colors")
+cCrt   = input.color(color.new(#9aa0a6, 0), "CRT high / low", group = "Colors")
+cAcc   = input.color(color.new(#4c8bf5, 88), "Accumulation", group = "Colors")
+cManip = input.color(color.new(#ff9f1c, 0), "Manipulation", group = "Colors")
+cBull  = input.color(color.new(#22c55e, 0), "Bullish turtle soup", group = "Colors")
+cBear  = input.color(color.new(#ef4444, 0), "Bearish turtle soup", group = "Colors")
+
+// ───────────────────────────── previous day high / low
+[pdh, pdl] = request.security(syminfo.tickerid, "D", [high[1], low[1]], lookahead = barmerge.lookahead_on)
+newDay = ta.change(time("D")) != 0
+
+var line  pdhLine  = na
+var line  pdlLine  = na
+var label pdhLabel = na
+var label pdlLabel = na
+
+if showDaily and newDay and not na(pdh)
+    // Stop yesterday's lines here and start today's.
+    if not na(pdhLine)
+        pdhLine.set_extend(extend.none)
+        pdhLine.set_x2(time)
+        pdlLine.set_extend(extend.none)
+        pdlLine.set_x2(time)
+        pdhLabel.delete()
+        pdlLabel.delete()
+    pdhLine  := line.new(time, pdh, time + 1, pdh, xloc.bar_time, extend.right, cDaily, line.style_solid, 1)
+    pdlLine  := line.new(time, pdl, time + 1, pdl, xloc.bar_time, extend.right, cDaily, line.style_solid, 1)
+    pdhLabel := label.new(bar_index, pdh, "PDH", style = label.style_label_left, color = color.new(color.black, 100), textcolor = cDaily, size = size.small)
+    pdlLabel := label.new(bar_index, pdl, "PDL", style = label.style_label_left, color = color.new(color.black, 100), textcolor = cDaily, size = size.small)
+
+if showDaily and not na(pdhLabel)
+    pdhLabel.set_x(bar_index + 3)
+    pdlLabel.set_x(bar_index + 3)
+
+// ───────────────────────────── 4H CRT range (the previous 4H candle)
+[crtHigh, crtLow, crtStart] = request.security(syminfo.tickerid, htf, [high[1], low[1], time[1]], lookahead = barmerge.lookahead_on)
+newCandle = ta.change(time(htf)) != 0
+htfMs     = timeframe.in_seconds(htf) * 1000
+
+var float rangeHigh = na
+var float rangeLow  = na
+var int   windowEnd = na
+var bool  sweptHigh = false
+var bool  sweptLow  = false
+var bool  doneBear  = false
+var bool  doneBull  = false
+var float manipHigh = na
+var float manipLow  = na
+
+if newCandle and not na(crtHigh)
+    rangeHigh := crtHigh
+    rangeLow  := crtLow
+    windowEnd := time + htfMs
+    sweptHigh := false
+    sweptLow  := false
+    doneBear  := false
+    doneBull  := false
+    manipHigh := na
+    manipLow  := na
+    if showAcc
+        box.new(crtStart, rangeHigh, time, rangeLow, cAcc, 1, line.style_dotted, xloc = xloc.bar_time, bgcolor = cAcc, text = "Accumulation", text_color = color.new(cAcc, 20), text_size = size.small, text_halign = text.align_left, text_valign = text.align_top)
+    line.new(crtStart, rangeHigh, windowEnd, rangeHigh, xloc.bar_time, extend.none, cCrt, line.style_dashed, 1)
+    line.new(crtStart, rangeLow, windowEnd, rangeLow, xloc.bar_time, extend.none, cCrt, line.style_dashed, 1)
+    label.new(crtStart, rangeHigh, "CRT H", xloc.bar_time, style = label.style_label_down, color = color.new(color.black, 100), textcolor = cCrt, size = size.tiny)
+    label.new(crtStart, rangeLow, "CRT L", xloc.bar_time, style = label.style_label_up, color = color.new(color.black, 100), textcolor = cCrt, size = size.tiny)
+
+// ───────────────────────────── manipulation: the next candle trades through the CRT high or low
+hasRange = not na(rangeHigh)
+
+manipUp   = hasRange and not sweptHigh and high > rangeHigh
+manipDown = hasRange and not sweptLow and low < rangeLow
+
+if hasRange and high > rangeHigh
+    sweptHigh := true
+    manipHigh := na(manipHigh) ? high : math.max(manipHigh, high)
+if hasRange and low < rangeLow
+    sweptLow := true
+    manipLow := na(manipLow) ? low : math.min(manipLow, low)
+
+if manipUp
+    label.new(bar_index, high, "Manipulation", style = label.style_label_down, color = color.new(cManip, 15), textcolor = color.black, size = size.tiny)
+if manipDown
+    label.new(bar_index, low, "Manipulation", style = label.style_label_up, color = color.new(cManip, 15), textcolor = color.black, size = size.tiny)
+
+// ───────────────────────────── turtle soup: a candle body back inside the range after the sweep
+bodyTop = math.max(open, close)
+bodyBot = math.min(open, close)
+
+bearTS = sweptHigh and not doneBear and close < open and (bodyRule ? bodyTop < rangeHigh : close < rangeHigh)
+bullTS = sweptLow and not doneBull and close > open and (bodyRule ? bodyBot > rangeLow : close > rangeLow)
+
+if bearTS
+    doneBear := true
+    label.new(bar_index, high, "Turtle Soup ↓", style = label.style_label_down, color = cBear, textcolor = color.white, size = size.small)
+    if showTS
+        line.new(time, manipHigh, windowEnd, manipHigh, xloc.bar_time, extend.none, cBear, line.style_solid, 1)
+        label.new(windowEnd, manipHigh, "Invalidation", xloc.bar_time, style = label.style_label_left, color = color.new(color.black, 100), textcolor = cBear, size = size.tiny)
+        line.new(time, rangeLow, windowEnd, rangeLow, xloc.bar_time, extend.none, cBear, line.style_dotted, 2)
+        label.new(windowEnd, rangeLow, "CRT L target", xloc.bar_time, style = label.style_label_left, color = color.new(color.black, 100), textcolor = cBear, size = size.tiny)
+
+if bullTS
+    doneBull := true
+    label.new(bar_index, low, "Turtle Soup ↑", style = label.style_label_up, color = cBull, textcolor = color.white, size = size.small)
+    if showTS
+        line.new(time, manipLow, windowEnd, manipLow, xloc.bar_time, extend.none, cBull, line.style_solid, 1)
+        label.new(windowEnd, manipLow, "Invalidation", xloc.bar_time, style = label.style_label_left, color = color.new(color.black, 100), textcolor = cBull, size = size.tiny)
+        line.new(time, rangeHigh, windowEnd, rangeHigh, xloc.bar_time, extend.none, cBull, line.style_dotted, 2)
+        label.new(windowEnd, rangeHigh, "CRT H target", xloc.bar_time, style = label.style_label_left, color = color.new(color.black, 100), textcolor = cBull, size = size.tiny)
+
+// ───────────────────────────── warnings and alerts
+if barstate.islast and timeframe.in_seconds() >= timeframe.in_seconds(htf)
+    var table warn = table.new(position.top_right, 1, 1)
+    warn.cell(0, 0, "CRT TS: use a lower timeframe than " + htf + " (for example 5m or 15m)", text_color = color.white, bgcolor = color.new(color.red, 20), text_size = size.small)
+
+alertcondition(manipUp, "Manipulation above CRT high", "{{ticker}}: price swept the CRT high")
+alertcondition(manipDown, "Manipulation below CRT low", "{{ticker}}: price swept the CRT low")
+alertcondition(bearTS, "Bearish turtle soup", "{{ticker}}: bearish turtle soup back inside the CRT range")
+alertcondition(bullTS, "Bullish turtle soup", "{{ticker}}: bullish turtle soup back inside the CRT range")
