@@ -170,7 +170,7 @@ def run_backtest(df: pd.DataFrame, sig: Signals, spec: dict, ex: ExecutionConfig
     le, se, lx, sx = sig.long_entry, sig.short_entry, sig.long_exit, sig.short_exit
     diag = {"signals_long": int(le[start_idx:end].sum()), "signals_short": int(se[start_idx:end].sum()),
             "ignored_in_position": 0, "conflicting_signals": 0, "skipped_invalid_stop": 0, "skipped_zero_size": 0,
-            "skipped_no_atr": 0, "ambiguous_bars": 0, "gap_stop_fills": 0, "closed_at_end": 0, "stopped_at_sample_size": False}
+            "skipped_no_atr": 0, "ambiguous_bars": 0, "gap_stop_fills": 0, "gap_target_bars": 0, "closed_at_end": 0, "stopped_at_sample_size": False}
 
     equity_real = ex.initial_capital
     eq = np.full(n, np.nan)
@@ -221,6 +221,9 @@ def run_backtest(df: pd.DataFrame, sig: Signals, spec: dict, ex: ExecutionConfig
         """kind: market | stop | limit | close"""
         nonlocal pos, equity_real
         d = pos["dir"]
+        # excursions include the move to the exit price on the exit bar
+        pos["mfe"] = max(pos["mfe"], (raw_price - pos["fill"]) * d)
+        pos["mae"] = max(pos["mae"], (pos["fill"] - raw_price) * d)
         cost_px = half + (slip if kind in ("market", "stop", "close") else 0.0)
         fill = raw_price - d * cost_px
         u = pos["units"]
@@ -286,9 +289,13 @@ def run_backtest(df: pd.DataFrame, sig: Signals, spec: dict, ex: ExecutionConfig
             if not fresh and (o[i] - stop) * d <= 0:  # gapped through the stop
                 diag["gap_stop_fills"] += 1
                 close_pos(i, o[i], "stop_gap", "stop")
-            elif not fresh and tgt is not None and (o[i] - tgt) * d >= 0:
-                close_pos(i, o[i], "target_gap", "limit")
             else:
+                # A bar that OPENS beyond the target is not credited with the better open price: the
+                # limit order is filled at its own price, and if the same bar also touched the stop the
+                # bar is treated as ambiguous (stop first by default). Gaps in vendor data are often
+                # missing bars or bad prints, so the favourable gap is never assumed.
+                if not fresh and tgt is not None and (o[i] - tgt) * d >= 0:
+                    diag["gap_target_bars"] += 1
                 stop_hit = (l[i] <= stop) if d == 1 else (h[i] >= stop)
                 tgt_hit = tgt is not None and ((h[i] >= tgt) if d == 1 else (l[i] <= tgt))
                 if stop_hit and tgt_hit:

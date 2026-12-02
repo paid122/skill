@@ -146,3 +146,29 @@ def test_compounding_uses_realised_equity():
     assert len(res.trades) == 2
     assert res.trades[1].equity_before == pytest.approx(102_000)
     assert res.trades[1].units == pytest.approx(1020 / 2)
+
+
+def test_target_gap_not_credited_better_open():
+    # short, target 96; next bar opens at 94 (beyond target) -> fill at target price, not the better open
+    df = make_bars([FLAT, FLAT, (100, 100.5, 99.5, 100), (94, 95, 93.5, 94.5), FLAT])
+    t = run_backtest(df, sig(df, se=[1]), SPEC, ExecutionConfig(**NOCOST)).trades[0]
+    assert t.exit_reason == "target" and t.exit_price == pytest.approx(96.0) and t.r_multiple == pytest.approx(2.0)
+
+
+def test_target_gap_with_stop_touch_is_conservative():
+    # bad-print bar: opens beyond the short target but its high also takes out the stop -> stop first
+    df = make_bars([FLAT, FLAT, (100, 100.5, 99.5, 100), (94, 102.5, 94, 102), FLAT])
+    res = run_backtest(df, sig(df, se=[1]), SPEC, ExecutionConfig(**NOCOST))
+    t = res.trades[0]
+    assert t.exit_reason == "stop" and t.r_multiple == pytest.approx(-1.0) and t.ambiguous_bar
+    assert res.diagnostics["gap_target_bars"] == 1
+    # MFE includes favourable excursions on the exit bar
+    assert t.mfe_r >= 0
+
+
+def test_suspect_print_flagged():
+    from quantlab.data.loader import clean_ohlcv
+    rows = [(100 + i * 0.01, 100.3 + i * 0.01, 99.8 + i * 0.01, 100.1 + i * 0.01) for i in range(80)]
+    rows[60] = (90.0, 100.9, 90.0, 100.8)  # spike open that instantly reverts
+    _, rep = clean_ohlcv(make_bars(rows, freq="5min"), "5m")
+    assert rep.suspect_prints == 1 and "likely bad prints" in " ".join(rep.warnings)

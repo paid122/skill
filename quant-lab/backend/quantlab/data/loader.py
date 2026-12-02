@@ -44,6 +44,8 @@ class QualityReport:
     largest_gap_bars: float = 0.0
     inferred_timeframe: str | None = None
     zero_volume_bars: int = 0
+    suspect_prints: int = 0
+    suspect_examples: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
@@ -155,6 +157,17 @@ def clean_ohlcv(df: pd.DataFrame, timeframe: str | None = None) -> tuple[pd.Data
     df["high"] = np.maximum(df["high"], hi)
     df["low"] = np.minimum(df["low"], lo)
     rep.zero_volume_bars = int((df["volume"] <= 0).sum())
+    # Suspect prints: an open far away from both the previous close and the bar's own close
+    # (a spike that immediately reverts). Reported, never altered.
+    if len(df) > 50:
+        rng = (df["high"] - df["low"]).replace(0, np.nan)
+        typical = rng.rolling(200, min_periods=20).median().bfill()
+        pc = df["close"].shift(1)
+        jump = (df["open"] - pc).abs()
+        revert = (df["open"] - df["close"]).abs()
+        sus = (jump > 8 * typical) & (revert > 6 * typical) & (np.sign(df["open"] - pc) != np.sign(df["close"] - pc))
+        rep.suspect_prints = int(sus.sum())
+        rep.suspect_examples = [str(t) for t in df.index[sus.fillna(False).to_numpy()][:10]]
     if len(df) == 0:
         raise DataValidationError("No valid rows after cleaning")
     tf = timeframe or infer_timeframe(df.index)
@@ -176,6 +189,9 @@ def clean_ohlcv(df: pd.DataFrame, timeframe: str | None = None) -> tuple[pd.Data
         rep.warnings.append(f"{rep.duplicates_removed} duplicate timestamps removed (kept last)")
     if rep.ohlc_violations_fixed:
         rep.warnings.append(f"{rep.ohlc_violations_fixed} bars had high/low inconsistent with open/close")
+    if rep.suspect_prints:
+        rep.warnings.append(f"{rep.suspect_prints} bar(s) open far from both the previous and their own close (likely bad prints), e.g. "
+                            + ", ".join(rep.suspect_examples[:3]) + ". Trades touching them should be inspected.")
     if rep.zero_volume_bars > 0.5 * len(df):
         rep.warnings.append("Most bars have zero volume: volume-based rules will be unreliable")
     df.index = pd.DatetimeIndex(df.index).as_unit("ns")
