@@ -106,6 +106,32 @@ TEMPLATES = [
          short_entry=_g("AND", _f("ob.in_bear"), _c("ms.trend", "==", -1), _c("close", "<", "open")),
          risk=_risk(stop={"type": "level_expr", "long_expr": "ob.bull_low - 0.1 * atr14", "short_expr": "ob.bear_high + 0.1 * atr14"},
                     target={"type": "r_multiple", "value": 2.5})),
+    base(name="Gold CRT + AMD + Turtle Soup (5m)",
+         description="Daily and 4H Candle Range Theory set the bias (the last completed candle swept the previous candle's low/high and closed back "
+                     "inside its range). AMD: the Asian session (00–07 UTC) is accumulation; a sweep of the Asian low/high is manipulation. "
+                     "Entry on 5m: a Turtle Soup sweep of the prior 20-bar low/high that closes back inside with a confirming candle, "
+                     "07–16 UTC. Stop beyond the sweep wick, target 2R.",
+         timeframe="5m",
+         indicators=[{"id": "crt_d", "type": "PREV_RANGE", "params": {"period": "1D"}, "timeframe": "1d"},
+                     {"id": "crt_4h", "type": "PREV_RANGE", "params": {"period": "4h"}, "timeframe": "4h"},
+                     {"id": "asia", "type": "SESSION_RANGE", "params": {"start_hour": 0, "end_hour": 7}},
+                     {"id": "tbs_low", "type": "LOWEST", "params": {"period": 20, "source": "low"}},
+                     {"id": "tbs_high", "type": "HIGHEST", "params": {"period": 20, "source": "high"}},
+                     {"id": "sess", "type": "SESSION", "params": {}},
+                     {"id": "atr14", "type": "ATR", "params": {"period": 14}}],
+         long_entry=_g("AND",
+                       _f("crt_d.crt_bull"),                      # daily bias: yesterday swept the prior day's low and closed back inside
+                       _f("crt_4h.crt_bull"),                     # 4H bias: last 4H candle did the same
+                       _f("asia.sweep_low", within=12),           # AMD manipulation: Asian low taken in the last hour
+                       _e("low < tbs_low and close > tbs_low"),   # Turtle Soup sweep of the 20-bar low
+                       _c("close", ">", "open"),                  # confirmation candle
+                       _e("sess.hour >= 7 and sess.hour < 16")),
+         short_entry=_g("AND",
+                        _f("crt_d.crt_bear"), _f("crt_4h.crt_bear"), _f("asia.sweep_high", within=12),
+                        _e("high > tbs_high and close < tbs_high"), _c("close", "<", "open"),
+                        _e("sess.hour >= 7 and sess.hour < 16")),
+         risk=_risk(stop={"type": "level_expr", "long_expr": "lowest(low, 3) - 0.1 * atr14", "short_expr": "highest(high, 3) + 0.1 * atr14"},
+                    target={"type": "r_multiple", "value": 2.0}, max_bars=96)),
     base(name="Multi-timeframe trend pullback", description="4h EMA 50 slope defines the trend; enter 1h pullbacks to the 20 EMA in that direction.",
          timeframe="1h",
          indicators=[{"id": "h4ema", "type": "EMA", "params": {"period": 50}, "timeframe": "4h"},
