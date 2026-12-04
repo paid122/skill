@@ -21,8 +21,8 @@ export function startApp(): void {
         cross: 'rgba(255,255,255,0.28)', accent: v('--blue'), font: getComputedStyle(document.body).fontFamily,
     });
 
-    const prefs = { symbol: 'BTCUSDT', tf: '1h', inds: ['ema21'] as Indicator[], type: 'candles' as ChartType, right: 'paper' as 'watch' | 'paper', ...load<Record<string, unknown>>(PREFS, {}) } as
-        { symbol: string; tf: string; inds: Indicator[]; type: ChartType; right: 'watch' | 'paper' };
+    const prefs = { symbol: 'BTCUSDT', tf: '1h', inds: ['ema21'] as Indicator[], type: 'candles' as ChartType, right: 'paper', ...load<Record<string, unknown>>(PREFS, {}) } as
+        { symbol: string; tf: string; inds: Indicator[]; type: ChartType; right: string };
     let trades: Trade[] = load<Trade[]>(STORE, []);
     let mode: 'live' | 'trades' = 'live';
     let current: Trade | null = null;
@@ -67,7 +67,10 @@ export function startApp(): void {
         a.href = URL.createObjectURL(blob); a.download = `ledgr-chart-${Date.now()}.png`; a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
-    const liveTools = (on: boolean) => { sym.hidden = !on; $('tfs').hidden = !on; $('replaybtn').hidden = !on; $('right').hidden = !on; };
+    const liveTools = (on: boolean) => {
+        sym.hidden = !on; $('tfs').hidden = !on; $('replaybtn').hidden = !on; $('rail').hidden = !on;
+        $('right').hidden = !on || (prefs.right === 'none' && !matchMedia('(max-width:760px)').matches);
+    };
 
     // ── toasts + sound ─────────────────────────────────────────────────────
     function toast(html: string) {
@@ -144,14 +147,18 @@ export function startApp(): void {
         renderWatch();
     }
     setInterval(() => void pollWatch(), 5000);
-    const rtab = (r: 'watch' | 'paper') => {
+    type Panel = 'watch' | 'alerts' | 'paper' | 'none';
+    const rtab = (r: Panel) => {
         prefs.right = r; save(PREFS, prefs);
-        $('r-watch').hidden = r !== 'watch'; $('r-paper').hidden = r !== 'paper';
-        document.querySelectorAll<HTMLButtonElement>('.rtabs button').forEach((b) => b.classList.toggle('on', b.dataset.r === r));
+        $('r-watch').hidden = r !== 'watch'; $('r-alerts').hidden = r !== 'alerts'; $('r-paper').hidden = r !== 'paper';
+        if (!$('rail').hidden) $('right').hidden = r === 'none';
+        document.querySelectorAll<HTMLButtonElement>('.rtabs button, .rail button').forEach((b) => b.classList.toggle('on', b.dataset.r === r));
         if (r === 'watch') { renderWatch(); void pollWatch(); }
     };
-    document.querySelectorAll<HTMLButtonElement>('.rtabs button').forEach((b) => (b.onclick = () => rtab(b.dataset.r as 'watch' | 'paper')));
-    rtab(prefs.right === 'watch' ? 'watch' : 'paper');
+    // Rail: click a panel to open it, click it again to close the side panel (more room for the chart).
+    document.querySelectorAll<HTMLButtonElement>('.rail button').forEach((b) => (b.onclick = () => rtab(prefs.right === b.dataset.r ? 'none' : (b.dataset.r as Panel))));
+    document.querySelectorAll<HTMLButtonElement>('.rtabs button').forEach((b) => (b.onclick = () => rtab(b.dataset.r as Panel)));
+    rtab((['watch', 'alerts', 'paper', 'none'] as Panel[]).includes(prefs.right as Panel) ? (prefs.right as Panel) : 'paper');
 
     // ── bar replay: pick a past candle, then play the market forward and practise ──
     let rp: { all: Bar[]; k: number; timer: number | null; speed: number; pos: { long: boolean; entry: number } | null; done: number[]; marks: Marker[] } | null = null;
