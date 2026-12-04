@@ -1,7 +1,7 @@
 // LEDGR Charts: live crypto charts, plus every LEDGR trade replayed on the real candles.
 // Drawn by LEDGR's own chart engine (./chart/LedgrChart.ts).
 import { type Bar, type Indicator, LedgrChart } from './chart/LedgrChart';
-import { history, stream, SYMBOLS, TIMEFRAMES } from './market';
+import { FOREX, FOREX_NAMES, history, isForex, stream, SYMBOLS, TIMEFRAMES } from './market';
 import { mountPaper } from './paperUi';
 import { avgEntry, candlesFor, duration, entries, exits, money, netPnl, readBackup, rMultiple, SAMPLE, span, type Trade } from './ledgr';
 
@@ -31,7 +31,8 @@ export function startApp(): void {
 
     // ── toolbar ────────────────────────────────────────────────────────────
     const sym = $<HTMLSelectElement>('sym');
-    sym.innerHTML = SYMBOLS.map((s) => `<option value="${s}">${s.replace('USDT', '/USDT')}</option>`).join('');
+    sym.innerHTML = `<optgroup label="Crypto · live">${SYMBOLS.map((s) => `<option value="${s}">${s.replace('USDT', '/USDT')}</option>`).join('')}</optgroup>` +
+        `<optgroup label="Forex & metals · every 20s">${FOREX.map((s) => `<option value="${s}">${FOREX_NAMES[s] ?? s}</option>`).join('')}</optgroup>`;
     sym.value = prefs.symbol;
     sym.onchange = () => { prefs.symbol = sym.value; save(PREFS, prefs); void goLive().then(() => paper.symbolChanged()); };
     $('tfs').innerHTML = TIMEFRAMES.map((t) => `<button data-tf="${t.id}">${t.label}</button>`).join('');
@@ -80,8 +81,10 @@ export function startApp(): void {
             const s0 = prefs.symbol;
             paper.onPrice(s0, bars[bars.length - 1].c);
             stopLive = stream(s0, tf.id, (b) => { if (token === liveToken) { chart.update(b); paper.onPrice(s0, b.c); } });
-        } catch {
-            if (token === liveToken) note('<h2>Couldn’t load live prices</h2>Binance didn’t answer. Check your connection and try again.');
+        } catch (e) {
+            if (token === liveToken) note(isForex(prefs.symbol)
+                ? `<h2>Couldn’t load ${esc(prefs.symbol)}</h2>${esc(e instanceof Error ? e.message : 'Try again in a moment.')}`
+                : '<h2>Couldn’t load live prices</h2>Binance didn’t answer. Check your connection and try again.');
         }
     }
 
