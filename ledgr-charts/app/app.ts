@@ -1,6 +1,6 @@
 // LEDGR Charts: live crypto charts, plus every LEDGR trade replayed on the real candles.
 // Drawn by LEDGR's own chart engine (./chart/LedgrChart.ts).
-import { type Bar, type Indicator, LedgrChart } from './chart/LedgrChart';
+import { type Bar, type ChartType, type DrawKind, type Drawing, type Indicator, LedgrChart, type Marker } from './chart/LedgrChart';
 import { FOREX, FOREX_NAMES, history, isForex, stream, SYMBOLS, TIMEFRAMES } from './market';
 import { mountPaper } from './paperUi';
 import { avgEntry, candlesFor, duration, entries, exits, money, netPnl, readBackup, rMultiple, SAMPLE, span, type Trade } from './ledgr';
@@ -9,7 +9,10 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const save = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 const load = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : d; } catch { return d; } };
-const STORE = 'ledgr-charts:trades', PREFS = 'ledgr-charts:prefs';
+const STORE = 'ledgr-charts:trades', PREFS = 'ledgr-charts:prefs', DRAW = 'ledgr-charts:draw:';
+const pretty = (s: string) => (s.includes('/') ? s : s.replace('USDT', '/USDT'));
+const fmtP = (p: number) => p.toLocaleString('en-US', { maximumFractionDigits: p < 10 ? 5 : 2 });
+const signed = (v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}`;
 
 export function startApp(): void {
     const css = getComputedStyle(document.documentElement), v = (n: string) => css.getPropertyValue(n).trim();
@@ -18,7 +21,8 @@ export function startApp(): void {
         cross: 'rgba(209,212,220,0.35)', accent: v('--accent'), font: getComputedStyle(document.body).fontFamily,
     });
 
-    const prefs = load(PREFS, { symbol: 'BTCUSDT', tf: '1h', inds: ['ema21'] as Indicator[] });
+    const prefs = { symbol: 'BTCUSDT', tf: '1h', inds: ['ema21'] as Indicator[], type: 'candles' as ChartType, right: 'paper' as 'watch' | 'paper', ...load<Record<string, unknown>>(PREFS, {}) } as
+        { symbol: string; tf: string; inds: Indicator[]; type: ChartType; right: 'watch' | 'paper' };
     let trades: Trade[] = load<Trade[]>(STORE, []);
     let mode: 'live' | 'trades' = 'live';
     let current: Trade | null = null;
@@ -40,11 +44,22 @@ export function startApp(): void {
     $('tfs').querySelectorAll('button').forEach((b) => (b.onclick = () => { prefs.tf = b.dataset.tf!; save(PREFS, prefs); markTf(); void goLive(); }));
     markTf();
     for (const i of prefs.inds) chart.setIndicator(i, true);
-    $('inds').querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
-        const i = b.dataset.i as Indicator;
-        b.classList.toggle('on', prefs.inds.includes(i));
-        b.onclick = () => { const on = !b.classList.contains('on'); b.classList.toggle('on', on); chart.setIndicator(i, on); prefs.inds = chart.indicators(); save(PREFS, prefs); };
+    const indBoxes = [...$('inds').querySelectorAll<HTMLInputElement>('input[data-i]')];
+    const markInds = () => { const on = chart.indicators(); indBoxes.forEach((b) => (b.checked = on.includes(b.dataset.i as Indicator))); $('indcount').textContent = on.length ? String(on.length) : ''; };
+    indBoxes.forEach((b) => (b.onchange = () => { chart.setIndicator(b.dataset.i as Indicator, b.checked); prefs.inds = chart.indicators(); save(PREFS, prefs); markInds(); }));
+    markInds();
+    const menu = $<HTMLDetailsElement>('indmenu');
+    menu.addEventListener('toggle', () => {
+        if (!menu.open) return;
+        const r = menu.querySelector('summary')!.getBoundingClientRect();
+        Object.assign($('inds').style, { left: `${Math.max(8, Math.min(r.left, innerWidth - 216))}px`, top: `${r.bottom}px` });
     });
+    document.addEventListener('pointerdown', (e) => { if (menu.open && !menu.contains(e.target as Node)) menu.open = false; });
+    const ctype = $<HTMLSelectElement>('ctype');
+    ctype.value = prefs.type; chart.setType(prefs.type);
+    ctype.onchange = () => { prefs.type = ctype.value as ChartType; save(PREFS, prefs); chart.setType(prefs.type); };
+    const toggleFull = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.querySelector('main')!.requestFullscreen?.(); };
+    $('full').onclick = toggleFull;
     $('shot').onclick = async () => {
         const blob = await chart.png();
         if (!blob) return;
@@ -52,7 +67,179 @@ export function startApp(): void {
         a.href = URL.createObjectURL(blob); a.download = `ledgr-chart-${Date.now()}.png`; a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
-    const liveTools = (on: boolean) => { sym.hidden = !on; $('tfs').hidden = !on; };
+    const liveTools = (on: boolean) => { sym.hidden = !on; $('tfs').hidden = !on; $('replaybtn').hidden = !on; $('right').hidden = !on; };
+
+    // ── toasts + sound ─────────────────────────────────────────────────────
+    function toast(html: string) {
+        const n = document.createElement('div');
+        n.className = 'toast'; n.innerHTML = html; document.body.append(n);
+        setTimeout(() => n.remove(), 4500);
+    }
+    function beep() {
+        try {
+            const a = new AudioContext(), o = a.createOscillator(), g = a.createGain();
+            o.frequency.value = 880; o.connect(g); g.connect(a.destination);
+            g.gain.setValueAtTime(0.15, a.currentTime); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.7);
+            o.start(); o.stop(a.currentTime + 0.7);
+        } catch { /* no audio */ }
+    }
+
+    // ── drawings (saved per chart in this browser) ─────────────────────────
+    let drawKey = '';
+    const useDrawings = (key: string) => { drawKey = key; chart.setDrawings(key ? load<Drawing[]>(DRAW + key, []) : []); renderAlerts(); };
+    chart.onDrawingsChange((d) => { if (drawKey) save(DRAW + drawKey, d); renderAlerts(); if (d.some((x) => x.kind === 'alert')) askNotify(); });
+    const toolBtns = [...$('dtools').querySelectorAll<HTMLButtonElement>('button[data-tool]')];
+    const markTool = (t: DrawKind | null) => toolBtns.forEach((b) => b.classList.toggle('on', b.dataset.tool === (t ?? 'cursor')));
+    chart.onToolChange(markTool); markTool(null);
+    toolBtns.forEach((b) => (b.onclick = () => { const t = b.dataset.tool === 'cursor' ? null : (b.dataset.tool as DrawKind); chart.setTool(chart.currentTool() === t ? null : t); }));
+    chart.onSelect((id) => { $<HTMLButtonElement>('del').disabled = !id; });
+    $('del').onclick = () => chart.deleteSelected();
+    $('delall').onclick = () => {
+        const n = chart.drawingList().length;
+        if (!n || !confirm(`Remove all ${n} drawing${n > 1 ? 's' : ''} on this chart?`)) return;
+        chart.setDrawings([]); if (drawKey) save(DRAW + drawKey, []); renderAlerts();
+    };
+    const magnet = $('magnet');
+    magnet.onclick = () => { const on = !magnet.classList.contains('on'); magnet.classList.toggle('on', on); chart.setMagnet(on); };
+
+    // ── price alerts ───────────────────────────────────────────────────────
+    let asked = false, lastSeen: number | null = null;
+    function askNotify() { if (asked || !('Notification' in window) || Notification.permission !== 'default') return; asked = true; void Notification.requestPermission(); }
+    function checkAlerts(price: number) {
+        const prev = lastSeen; lastSeen = price;
+        if (prev === null || mode !== 'live' || rp) return;
+        for (const d of chart.drawingList().filter((x) => x.kind === 'alert')) {
+            const lv = d.pts[0].p;
+            if (!((prev < lv && price >= lv) || (prev > lv && price <= lv))) continue;
+            chart.removeDrawing(d.id);
+            const text = `${pretty(prefs.symbol)} ${price >= prev ? 'rose to' : 'fell to'} ${fmtP(lv)}`;
+            toast(`🔔 ${esc(text)}`); beep();
+            if ('Notification' in window && Notification.permission === 'granted') try { new Notification('LEDGR Charts alert', { body: text, icon: '/icon-192.png' }); } catch { /* ignore */ }
+        }
+    }
+    function renderAlerts() {
+        const al = chart.drawingList().filter((x) => x.kind === 'alert');
+        $('alerts').innerHTML = al.length
+            ? al.map((a) => `<div class="pp-row"><div><b>🔔 ${fmtP(a.pts[0].p)}</b><small>Rings when price crosses it</small></div><div class="pp-r"><button data-rm="${a.id}">Remove</button></div></div>`).join('')
+            : '<p class="pp-empty">Pick the bell on the left, then click the chart. You get a sound and a notification when price crosses it, while this page is open.</p>';
+        $('alerts').querySelectorAll<HTMLButtonElement>('[data-rm]').forEach((b) => (b.onclick = () => chart.removeDrawing(b.dataset.rm!)));
+    }
+
+    // ── right panel: watchlist / paper ─────────────────────────────────────
+    const wl: Record<string, { p: number; ch: number | null }> = {};
+    function renderWatch() {
+        const row = (s: string, name: string) => {
+            const q = wl[s], ch = q?.ch ?? null;
+            return `<button class="wl-row${s === prefs.symbol ? ' on' : ''}" data-s="${s}"><span><b>${esc(name)}</b><small>${isForex(s) ? 'Forex · every 20s' : 'Crypto · live'}</small></span><span>${q ? fmtP(q.p) : '—'}</span><span class="ch ${ch === null ? '' : ch >= 0 ? 'up' : 'down'}">${ch === null ? '' : `${signed(ch)}%`}</span></button>`;
+        };
+        $('watch').innerHTML = `<div class="wl-head">Crypto · 24h change</div>${SYMBOLS.map((s) => row(s, pretty(s))).join('')}<div class="wl-head">Forex & metals</div>${FOREX.map((s) => row(s, FOREX_NAMES[s] ?? s)).join('')}`;
+        $('watch').querySelectorAll<HTMLButtonElement>('.wl-row').forEach((b) => (b.onclick = () => { if (rp) return; sym.value = b.dataset.s!; sym.dispatchEvent(new Event('change')); }));
+    }
+    async function pollWatch() {
+        if (document.hidden || $('r-watch').hidden || $('right').hidden) return;
+        try {
+            const r = await fetch(`https://data-api.binance.vision/api/v3/ticker/24hr?type=MINI&symbols=${encodeURIComponent(JSON.stringify(SYMBOLS))}`);
+            if (r.ok) for (const x of (await r.json()) as { symbol: string; lastPrice: string; openPrice: string }[]) wl[x.symbol] = { p: +x.lastPrice, ch: (+x.lastPrice / +x.openPrice - 1) * 100 };
+        } catch { /* offline */ }
+        renderWatch();
+    }
+    setInterval(() => void pollWatch(), 5000);
+    const rtab = (r: 'watch' | 'paper') => {
+        prefs.right = r; save(PREFS, prefs);
+        $('r-watch').hidden = r !== 'watch'; $('r-paper').hidden = r !== 'paper';
+        document.querySelectorAll<HTMLButtonElement>('.rtabs button').forEach((b) => b.classList.toggle('on', b.dataset.r === r));
+        if (r === 'watch') { renderWatch(); void pollWatch(); }
+    };
+    document.querySelectorAll<HTMLButtonElement>('.rtabs button').forEach((b) => (b.onclick = () => rtab(b.dataset.r as 'watch' | 'paper')));
+    rtab(prefs.right === 'watch' ? 'watch' : 'paper');
+
+    // ── bar replay: pick a past candle, then play the market forward and practise ──
+    let rp: { all: Bar[]; k: number; timer: number | null; speed: number; pos: { long: boolean; entry: number } | null; done: number[]; marks: Marker[] } | null = null;
+    let picking = false;
+    const tfNow = () => TIMEFRAMES.find((t) => t.id === prefs.tf) ?? TIMEFRAMES[3];
+    $('replaybtn').onclick = () => {
+        if (rp) { void goLive(); return; }
+        if (picking) { picking = false; chart.pick(null); $('replaybtn').classList.remove('on'); return; }
+        if (chart.data().length < 60) { toast('Wait for the chart to load first.'); return; }
+        picking = true; $('replaybtn').classList.add('on');
+        toast('Click the candle you want to start from. Everything after it gets hidden.');
+        chart.pick((t) => { picking = false; beginReplay(t); });
+    };
+    function beginReplay(t: number) {
+        const all = chart.data().slice(), k = all.findIndex((b) => b.t > t);
+        if (k === -1 || k < 30) { $('replaybtn').classList.remove('on'); toast(k === -1 ? 'Pick an older candle so there is something to play.' : 'Pick a later candle so there is some history before it.'); return; }
+        stopLive?.(); stopLive = null; liveToken++;
+        paper.show(false);
+        rp = { all, k, timer: null, speed: 1, pos: null, done: [], marks: [] };
+        chart.setData(all.slice(0, k), tfNow().ms);
+        label = `${pretty(prefs.symbol)} · ${tfNow().label} · replay`;
+        $('rbar').hidden = false; sym.hidden = true; $('tfs').hidden = true;
+        document.querySelectorAll('#r-speed button').forEach((b) => b.classList.toggle('on', b.getAttribute('data-s') === '1'));
+        renderReplay();
+    }
+    function endReplay() {
+        if (rp?.timer) clearInterval(rp.timer);
+        rp = null; picking = false; chart.pick(null);
+        $('rbar').hidden = true; $('replaybtn').classList.remove('on');
+    }
+    function rStep() {
+        if (!rp) return;
+        if (rp.k >= rp.all.length) { rPause(); toast('Replay reached the present.'); return; }
+        chart.update(rp.all[rp.k++]); chart.follow(); renderReplay();
+    }
+    function rPause() { if (rp?.timer) { clearInterval(rp.timer); rp.timer = null; } renderReplay(); }
+    function rPlay() { if (!rp) return; if (rp.timer) { rPause(); return; } rp.timer = window.setInterval(rStep, 1000 / rp.speed); renderReplay(); }
+    const rNow = () => rp!.all[rp!.k - 1];
+    function rOpen(long: boolean) {
+        if (!rp || rp.pos) return;
+        const b = rNow(); rp.pos = { long, entry: b.c };
+        rp.marks.push({ t: b.t, price: b.c, side: long ? 'buy' : 'sell', label: long ? 'Buy' : 'Sell' });
+        chart.setMarkers(rp.marks); renderReplay();
+    }
+    function rClose() {
+        if (!rp?.pos) return;
+        const b = rNow(), pct = ((b.c - rp.pos.entry) / rp.pos.entry) * 100 * (rp.pos.long ? 1 : -1);
+        rp.done.push(pct);
+        rp.marks.push({ t: b.t, price: b.c, side: rp.pos.long ? 'sell' : 'buy', label: `${signed(pct)}%`, color: '#5d606b' });
+        rp.pos = null; chart.setMarkers(rp.marks); renderReplay();
+    }
+    function renderReplay() {
+        if (!rp) return;
+        $('r-play').textContent = rp.timer ? '⏸ Pause' : '▶ Play';
+        $<HTMLButtonElement>('r-buy').disabled = $<HTMLButtonElement>('r-sell').disabled = !!rp.pos;
+        $<HTMLButtonElement>('r-close').disabled = !rp.pos;
+        const b = rNow(), cls = (v: number) => (v >= 0 ? 'up' : 'down');
+        const open = rp.pos ? ((b.c - rp.pos.entry) / rp.pos.entry) * 100 * (rp.pos.long ? 1 : -1) : null;
+        const tot = rp.done.reduce((x, y) => x + y, 0), wins = rp.done.filter((x) => x > 0).length;
+        $('r-stats').innerHTML = `<b>${new Date(b.t).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}</b> · ${rp.all.length - rp.k} candles left` +
+            (open !== null ? ` · Open <b class="${cls(open)}">${signed(open)}%</b>` : '') +
+            (rp.done.length ? ` · Session <b class="${cls(tot)}">${signed(tot)}%</b> over ${rp.done.length} trade${rp.done.length > 1 ? 's' : ''} (${Math.round((wins / rp.done.length) * 100)}% wins)` : ' · Practice: Buy or Sell, then Close');
+    }
+    $('r-exit').onclick = () => void goLive();
+    $('r-play').onclick = rPlay;
+    $('r-step').onclick = () => { rPause(); rStep(); };
+    $('r-buy').onclick = () => rOpen(true);
+    $('r-sell').onclick = () => rOpen(false);
+    $('r-close').onclick = rClose;
+    document.querySelectorAll<HTMLButtonElement>('#r-speed button').forEach((b) => (b.onclick = () => {
+        if (!rp) return;
+        rp.speed = +b.dataset.s!;
+        document.querySelectorAll('#r-speed button').forEach((x) => x.classList.toggle('on', x === b));
+        if (rp.timer) { clearInterval(rp.timer); rp.timer = window.setInterval(rStep, 1000 / rp.speed); }
+    }));
+
+    // ── keyboard ───────────────────────────────────────────────────────────
+    const KEYS: Record<string, DrawKind> = { KeyT: 'trend', KeyR: 'ray', KeyH: 'hline', KeyB: 'rect', KeyF: 'fib', KeyM: 'measure', KeyL: 'long', KeyS: 'short', KeyA: 'alert' };
+    addEventListener('keydown', (e) => {
+        const tag = (e.target as HTMLElement).tagName;
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || $('app').hidden) return;
+        if (e.key === 'Escape') { if (chart.cancel()) return; if (picking) { $('replaybtn').click(); return; } if (rp) void goLive(); return; }
+        if ((e.key === 'Delete' || e.key === 'Backspace') && chart.deleteSelected()) { e.preventDefault(); return; }
+        if (rp && e.key === ' ') { e.preventDefault(); rPlay(); return; }
+        if (rp && e.key === 'ArrowRight') { e.preventDefault(); rPause(); rStep(); return; }
+        if (e.altKey && KEYS[e.code]) { e.preventDefault(); chart.setTool(KEYS[e.code]); return; }
+        if (e.key.toLowerCase() === 'f' && !e.metaKey && !e.ctrlKey && !e.altKey) toggleFull();
+    });
 
     // ── legend ─────────────────────────────────────────────────────────────
     chart.onLegend((b: Bar | null, prev: Bar | null) => {
@@ -65,12 +252,15 @@ export function startApp(): void {
     function clearTrade() { chart.setMarkers([]); chart.setPosition(null); chart.setPath(null); }
 
     async function goLive() {
-        mode = 'live'; current = null;
+        endReplay();
+        mode = 'live'; current = null; lastSeen = null;
         $('tab-live').classList.add('on'); $('tab-trades').classList.remove('on');
         $('side').hidden = true; $('bar').hidden = true; liveTools(true); paper.show(true);
         clearTrade(); stopLive?.(); stopLive = null;
-        const token = ++liveToken, tf = TIMEFRAMES.find((t) => t.id === prefs.tf) ?? TIMEFRAMES[3];
-        label = `${prefs.symbol.replace('USDT', '/USDT')} · ${tf.label}`;
+        const token = ++liveToken, tf = tfNow();
+        label = `${pretty(prefs.symbol)} · ${tf.label}`;
+        useDrawings('sym:' + prefs.symbol);
+        if (!$('r-watch').hidden) renderWatch();
         note('<h2>Loading…</h2>');
         try {
             const bars = await history(prefs.symbol, tf.id);
@@ -79,8 +269,9 @@ export function startApp(): void {
             chart.setLastPriceLine(true);
             note(null);
             const s0 = prefs.symbol;
-            paper.onPrice(s0, bars[bars.length - 1].c);
-            stopLive = stream(s0, tf.id, (b) => { if (token === liveToken) { chart.update(b); paper.onPrice(s0, b.c); } });
+            const seen = (c: number) => { paper.onPrice(s0, c); checkAlerts(c); if (isForex(s0)) wl[s0] = { p: c, ch: null }; };
+            seen(bars[bars.length - 1].c);
+            stopLive = stream(s0, tf.id, (b) => { if (token === liveToken) { chart.update(b); seen(b.c); } });
         } catch (e) {
             if (token === liveToken) note(isForex(prefs.symbol)
                 ? `<h2>Couldn’t load ${esc(prefs.symbol)}</h2>${esc(e instanceof Error ? e.message : 'Try again in a moment.')}`
@@ -154,18 +345,18 @@ export function startApp(): void {
     }
 
     function goTrades() {
-        mode = 'trades';
+        mode = 'trades'; endReplay();
         stopLive?.(); stopLive = null; liveToken++;
         $('tab-trades').classList.add('on'); $('tab-live').classList.remove('on');
         $('side').hidden = !trades.length; liveTools(false); paper.show(false);
         renderList();
-        if (!trades.length) { $('bar').hidden = true; emptyState(); }
+        if (!trades.length) { $('bar').hidden = true; useDrawings(''); emptyState(); }
         else if (!current || current.id === SAMPLE.id) void showTrade(visible()[0] ?? trades[0]);
     }
 
     async function showTrade(t: Trade) {
         stopLive?.(); stopLive = null; liveToken++; liveTools(false); paper.show(false);
-        current = t; renderList();
+        current = t; renderList(); useDrawings('trade:' + t.id);
         note('<h2>Loading candles…</h2>');
         const res = await candlesFor(t);
         if (current !== t) return;
