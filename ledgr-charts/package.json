@@ -121,7 +121,8 @@
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.0.0",
     "vite": "^8.1.5",
-    "vitest": "^4.1.0"
+    "vitest": "^4.1.0",
+    "@supabase/supabase-js": "^2.119.0"
   },
   "dependencies": {
     "@luxalgo/vela-ui": "^0.4.6"

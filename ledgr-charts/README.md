@@ -21,6 +21,21 @@ Apache-2.0), with a LEDGR app added on top. The original Vela README is in
 
 The backup file is read in the browser and never uploaded.
 
+## Accounts (sign-up / log-in)
+
+The app opens on a sign-up / log-in screen and uses the **same Supabase project as LEDGR**, so one
+account works on both. In the Vercel project for LEDGR Charts, add two environment variables, with
+the same values as LEDGR's `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
+
+These two are public (they ship to the browser). Never put the service-role key here.
+
+In Supabase (Authentication → URL Configuration → Redirect URLs), add this site's address
+(e.g. `https://charts.ledgrjournal.app/**`) so Google sign-in comes back here. Email confirmation
+links go to ledgrjournal.app; the sign-up screen logs itself in once the email is confirmed.
+
 ## Run it
 
 ```bash
@@ -40,4 +55,3 @@ Vela is Apache-2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE). The NOTICE requ
 Vela credit wherever a chart shows. The chart's built-in Vela mark is left on, and the footer
 also says "Charts by Vela". Don't remove both. LEDGR Charts is not affiliated with LuxAlgo,
 and the Vela name and logo belong to them.
-
