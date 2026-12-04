@@ -38,3 +38,13 @@ Deploy: a Vercel project with Root Directory `ledgr-charts` (`vercel.json` sets 
 
 Market data: Binance public API. The backup file is read in the browser and never uploaded.
 Not financial advice.
+
+## Forex and metals
+
+EUR/USD, GBP/USD, AUD/USD, NZD/USD, gold (XAU/USD) and silver (XAG/USD) come from Twelve Data through
+`api/forex.ts`, a Vercel function, so the key never reaches the browser.
+
+- Vercel env var: `TWELVEDATA_KEY` (Sensitive on, no `VITE_` prefix). Redeploy after adding it.
+- The free plan has no tick stream, so the chart asks for the newest candles every 20 seconds while the tab is open.
+  Responses are cached at Vercel's edge (15s for the latest candles, 60s for history) so all visitors share them.
+- The free plan allows about 8 requests a minute and 800 a day. When it runs out, the chart says so.

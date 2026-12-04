@@ -1,3 +1,4 @@
+import { forexPrice } from './market';
 // Paper trading: practice money only. No real orders, no exchange account, nothing leaves the browser.
 export const START = 10_000;
 export const FEE = 0.001; // 0.1% per side, like a typical crypto spot fee
@@ -77,9 +78,13 @@ export function toCsv(h: PaperTrade[]): string {
 }
 
 export async function prices(symbols: string[]): Promise<Record<string, number>> {
-    if (!symbols.length) return {};
+    const fx = symbols.filter((s) => s.includes('/'));
+    symbols = symbols.filter((s) => !s.includes('/'));
+    const out: Record<string, number> = {};
+    for (const s of fx) { const p = await forexPrice(s); if (p !== null) out[s] = p; }
+    if (!symbols.length) return out;
     const r = await fetch(`https://data-api.binance.vision/api/v3/ticker/price?symbols=${encodeURIComponent(JSON.stringify(symbols))}`);
-    if (!r.ok) return {};
+    if (!r.ok) return out;
     const rows = (await r.json()) as { symbol: string; price: string }[];
-    return Object.fromEntries(rows.map((x) => [x.symbol, +x.price]));
+    return { ...out, ...Object.fromEntries(rows.map((x) => [x.symbol, +x.price])) };
 }

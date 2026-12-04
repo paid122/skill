@@ -158,10 +158,13 @@ export function mountPaper(el: HTMLElement, chart: LedgrChart, symbol: () => str
     };
 
     // Prices for positions on other symbols (the chart's own stream covers the shown one).
+    let fxTick = 0;
     setInterval(async () => {
         const others = [...new Set(acct.positions.map((p) => p.symbol))].filter((s) => s !== symbol());
         if (!others.length) return;
-        const got = await prices(others).catch(() => ({} as Record<string, number>));
+        // Forex prices use the shared free quota, so refresh off-screen pairs every 30s instead of 5s.
+        const due = others.filter((s) => !s.includes('/') || ++fxTick % 6 === 0);
+        const got = await prices(due).catch(() => ({} as Record<string, number>));
         let hit = false;
         for (const [s, p] of Object.entries(got)) { last[s] = p; for (const tr of checkTriggers(acct, s, p)) { notify(tr); hit = true; } }
         if (visible || hit) render();
