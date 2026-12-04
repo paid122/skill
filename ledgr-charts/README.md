@@ -40,3 +40,4 @@ Vela is Apache-2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE). The NOTICE requ
 Vela credit wherever a chart shows. The chart's built-in Vela mark is left on, and the footer
 also says "Charts by Vela". Don't remove both. LEDGR Charts is not affiliated with LuxAlgo,
 and the Vela name and logo belong to them.
+
