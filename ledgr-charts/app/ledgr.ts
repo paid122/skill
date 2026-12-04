@@ -1,6 +1,6 @@
 // Reads a LEDGR backup (Settings → Download backup) and turns its trades into chart data.
 // Everything happens in the browser; the file is never uploaded anywhere.
-import type { OHLCV } from '../src';
+import type { Bar } from './chart/LedgrChart';
 
 export interface Exec { kind: 'entry' | 'exit'; price: number; quantity: number; time: string; fees?: number }
 export interface Trade {
@@ -52,7 +52,6 @@ export function cryptoPair(symbol: string): string | null {
     return coin ? `${coin}USDT` : null;
 }
 
-const TF: Record<string, string> = { '1m': '1', '5m': '5', '15m': '15', '1h': '60', '4h': '240', '1d': 'D' };
 const MS: Record<string, number> = { '1m': 60e3, '5m': 300e3, '15m': 900e3, '1h': 3600e3, '4h': 14400e3, '1d': 86400e3 };
 
 /** The trade's time span (first entry → last exit), or null when it has no times. */
@@ -62,9 +61,9 @@ export function span(t: Trade): { from: number; to: number } | null {
 }
 
 /** Candles for a trade: the ones saved with it in LEDGR, else Binance for crypto. */
-export async function candlesFor(t: Trade): Promise<{ bars: OHLCV[]; timeframe: string; source: string } | { error: string }> {
+export async function candlesFor(t: Trade): Promise<{ bars: Bar[]; tf: number; source: string } | { error: string }> {
     if (t.chart) {
-        return { bars: t.chart.bars.map((b) => ({ time: b.t, open: b.o, high: b.h, low: b.l, close: b.c })), timeframe: TF[t.chart.interval] ?? '5', source: 'saved with the trade in LEDGR' };
+        return { bars: t.chart.bars.map((b) => ({ t: b.t, o: b.o, h: b.h, l: b.l, c: b.c })), tf: MS[t.chart.interval] ?? 300e3, source: 'saved with the trade in LEDGR' };
     }
     const pair = cryptoPair(t.symbol), s = span(t);
     if (!s) return { error: 'This trade has no entry or exit times, so it can’t be placed on a chart.' };
@@ -76,7 +75,7 @@ export async function candlesFor(t: Trade): Promise<{ bars: OHLCV[]; timeframe: 
     try {
         const rows = (await (await fetch(u)).json()) as [number, string, string, string, string, string][];
         if (!Array.isArray(rows) || !rows.length) return { error: `Binance has no ${pair} candles for that time.` };
-        return { bars: rows.map((r) => ({ time: r[0], open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[5] })), timeframe: TF[interval], source: `Binance ${pair}` };
+        return { bars: rows.map((r) => ({ t: r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] })), tf: MS[interval], source: `Binance ${pair}` };
     } catch {
         return { error: 'Couldn’t reach Binance for candles. Check your connection and try again.' };
     }

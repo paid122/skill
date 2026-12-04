@@ -1,6 +1,6 @@
 {
-  "installCommand": "npm install --ignore-scripts",
-  "buildCommand": "npm run app:build",
-  "outputDirectory": "dist-app",
+  "installCommand": "npm install",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
   "framework": null
 }
