@@ -585,11 +585,11 @@ export class LedgrChart {
             const x = Math.round(this.xOf(i)) + 0.5, y = Math.round(this.mouse.y) + 0.5;
             ctx.strokeStyle = T.cross; ctx.setLineDash([4, 4]);
             ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, plotH); ctx.moveTo(0, y); ctx.lineTo(pw, y); ctx.stroke(); ctx.setLineDash([]);
-            if (y < ph) this.tag(pw, y, fmt(this.priceAt(y), dec), '#2a3347');
+            if (y < ph) this.tag(pw, y, fmt(this.priceAt(y), dec), '#262626');
             const tl = new Date(hovered.t).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
             ctx.font = `11px ${T.font}`;
             const tw = ctx.measureText(tl).width + 14;
-            ctx.fillStyle = '#2a3347'; roundRect(ctx, x - tw / 2, plotH + 3, tw, AXIS_H - 6, 3); ctx.fill();
+            ctx.fillStyle = '#262626'; roundRect(ctx, x - tw / 2, plotH + 3, tw, AXIS_H - 6, 3); ctx.fill();
             ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tl, x, plotH + AXIS_H / 2);
         }
         if (!hovered) { hovered = lastBar; prev = this.bars[this.bars.length - 2] ?? null; }
@@ -670,7 +670,7 @@ export class LedgrChart {
                 const c = d.kind === 'alert' ? ALERT_COL : col, y = Math.round(P[0].y) + 0.5;
                 ctx.strokeStyle = c; ctx.setLineDash(d.kind === 'alert' ? [6, 4] : []);
                 ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(pw, y); ctx.stroke(); ctx.setLineDash([]);
-                if (d.kind === 'alert') label('🔔 Alert', 8, y, c);
+                if (d.kind === 'alert') label('Alert', 8, y, c);
                 if (sel) this.handle(Math.min(pw - 30, Math.max(20, this.mouse?.x ?? pw / 2)), y, c);
                 return;
             }
@@ -737,7 +737,7 @@ export class LedgrChart {
         lbl(`Target ${pct(p.target).replace(/^(?!-)/, '+')}`, yt + (yt < ye ? 12 : -12), T.up);
         lbl(`Stop ${pct(p.stop)}`, ys + (ys > ye ? -12 : 12), T.down);
         const top = Math.min(yt, ys);
-        lbl(`${p.long ? 'LONG' : 'SHORT'} · R:R ${Number.isFinite(rr) ? rr.toFixed(2) : '—'}`, top - 13, '#2a3347');
+        lbl(`${p.long ? 'LONG' : 'SHORT'} · R:R ${Number.isFinite(rr) ? rr.toFixed(2) : '—'}`, top - 13, '#262626');
         ctx.font = `11px ${T.font}`;
     }
 }
