@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LEDGR Charts</title>
+<meta name="description" content="Live charts and every LEDGR trade replayed on the real candles.">
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="https://www.ledgrjournal.app" target="_blank" rel="noopener"><img src="/icon-192.png" alt="" width="24" height="24"><span>LEDGR</span><em>Charts</em></a>
+  <nav class="tabs" aria-label="Mode">
+    <button id="tab-live" class="on">Live</button>
+    <button id="tab-trades">Replay <b id="count"></b></button>
+  </nav>
+  <label class="import" title="In LEDGR: Settings → Download backup">
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V2M4.5 5.5 8 2l3.5 3.5M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2"/></svg>
+    <span>Import LEDGR backup</span><input id="file" type="file" accept="application/json,.json" hidden>
+  </label>
+</header>
+<div class="body">
+  <aside id="side" hidden>
+    <section class="summary" id="summary"></section>
+    <div class="tools">
+      <input id="search" type="search" placeholder="Search symbol or setup" autocomplete="off">
+      <div class="chips" id="chips">
+        <button data-f="all" class="on">All</button><button data-f="win">Wins</button><button data-f="loss">Losses</button>
+      </div>
+    </div>
+    <ol id="list" tabindex="0" aria-label="Trades (use ↑ ↓ to move)"></ol>
+    <button id="clear" class="clear">Remove imported trades</button>
+  </aside>
+  <main>
+    <div id="bar" hidden></div>
+    <div class="stage"><div id="chart"></div><div id="note" hidden></div></div>
+  </main>
+</div>
+<div id="drop" hidden><div>Drop your LEDGR backup to replay your trades</div></div>
+<footer class="foot">
+  <span>Your backup is read in this browser and never uploaded. Not financial advice.</span>
+  <span>Charts by <a href="https://velacharts.dev" target="_blank" rel="noopener">Vela</a> · Apache-2.0</span>
+</footer>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
