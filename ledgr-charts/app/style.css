@@ -1,37 +1,38 @@
-:root { color-scheme: dark; --bg:#000; --panel:#0b0b0b; --line:#1f1f1f; --ink:#fff; --mute:#8f8f8f; --green:#22c55e; --red:#ef4444;
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+/* Vela's own default dark look (its --vela-* tokens), so the app around the chart matches it. */
+:root { color-scheme: dark; --bg:#151619; --panel:rgb(28,29,32); --line:#2a2b30; --ink:#d1d4dc; --mute:#787b86; --accent:#2962ff; --green:#089981; --red:#f23645;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, sans-serif; }
 * { box-sizing: border-box; }
 html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); }
 body { display:flex; flex-direction:column; }
-.top { display:flex; align-items:center; gap:16px; height:56px; padding:0 16px; border-bottom:1px solid var(--line); flex:none; }
+.top { display:flex; align-items:center; gap:16px; height:48px; padding:0 12px; border-bottom:1px solid var(--line); flex:none; }
 .brand { display:flex; align-items:center; gap:10px; color:var(--ink); text-decoration:none; }
-.brand img { border-radius:7px; }
-.brand span { font-weight:800; letter-spacing:5px; font-size:14px; }
+.brand img { border-radius:6px; width:24px; height:24px; }
+.brand span { font-weight:700; letter-spacing:4px; font-size:13px; color:var(--ink); }
 .brand em { font-style:normal; color:var(--mute); font-size:14px; }
-.tabs { display:flex; gap:4px; margin-left:8px; background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:3px; }
-.tabs button { background:none; border:0; color:var(--mute); font:600 13px/1 inherit; font-family:inherit; padding:8px 14px; border-radius:999px; cursor:pointer; }
-.tabs button.on { background:var(--ink); color:#000; }
+.tabs { display:flex; gap:4px; margin-left:8px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:2px; }
+.tabs button { background:none; border:0; color:var(--mute); font:500 13px/1 inherit; font-family:inherit; padding:7px 12px; border-radius:4px; cursor:pointer; }
+.tabs button.on { background:var(--line); color:#fff; }
 .tabs b { font-weight:600; opacity:.7; }
-.import { margin-left:auto; background:var(--ink); color:#000; font:700 13px/1 inherit; font-family:inherit; padding:10px 14px; border-radius:10px; cursor:pointer; white-space:nowrap; }
+.import { margin-left:auto; background:var(--accent); color:#fff; font:600 13px/1 inherit; font-family:inherit; padding:9px 14px; border-radius:6px; cursor:pointer; white-space:nowrap; }
 .body { flex:1; display:flex; min-height:0; }
 aside { width:290px; flex:none; border-right:1px solid var(--line); overflow:auto; }
-.side-head { display:flex; justify-content:space-between; align-items:center; padding:14px 16px; font:600 11px/1 "DejaVu Sans Mono", monospace; letter-spacing:2px; color:var(--mute); text-transform:uppercase; position:sticky; top:0; background:var(--bg); }
-.side-head button { background:none; border:1px solid var(--line); color:var(--mute); border-radius:8px; padding:5px 8px; cursor:pointer; font:500 11px/1 inherit; font-family:inherit; }
+.side-head { display:flex; justify-content:space-between; align-items:center; padding:14px 16px; font:600 11px/1 inherit; font-family:inherit; letter-spacing:1px; color:var(--mute); text-transform:uppercase; position:sticky; top:0; background:var(--bg); }
+.side-head button { background:none; border:1px solid var(--line); color:var(--mute); border-radius:4px; padding:5px 8px; cursor:pointer; font:500 11px/1 inherit; font-family:inherit; }
 ol { list-style:none; margin:0; padding:0 8px 16px; }
-li button { width:100%; display:grid; grid-template-columns:1fr auto; gap:3px 8px; text-align:left; background:none; border:1px solid transparent; color:var(--ink); padding:10px; border-radius:12px; cursor:pointer; font-family:inherit; }
+li button { width:100%; display:grid; grid-template-columns:1fr auto; gap:3px 8px; text-align:left; background:none; border:1px solid transparent; color:var(--ink); padding:9px 10px; border-radius:6px; cursor:pointer; font-family:inherit; }
 li button:hover { background:var(--panel); }
-li button.on { background:var(--panel); border-color:#2a2a2a; }
+li button.on { background:var(--panel); border-color:var(--line); }
 li .sym { font-weight:700; font-size:14px; }
 li .pnl { font-weight:700; font-size:14px; text-align:right; }
 li .meta { color:var(--mute); font-size:12px; grid-column:1 / -1; }
 .up { color:var(--green); } .down { color:var(--red); }
 main { flex:1; position:relative; min-width:0; }
 #chart { position:absolute; inset:0; }
-#note { position:absolute; inset:0; z-index:5; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.82); backdrop-filter:blur(3px); }
+#note { position:absolute; inset:0; z-index:5; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(21,22,25,.85); backdrop-filter:blur(3px); }
 #note[hidden] { display:none; }
-#note > div { max-width:420px; text-align:center; background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:24px; color:var(--mute); line-height:1.55; font-size:14px; }
+#note > div { max-width:420px; text-align:center; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:22px; color:var(--mute); line-height:1.55; font-size:14px; }
 #note b { color:var(--ink); display:block; font-size:17px; margin-bottom:6px; }
-.foot { display:flex; justify-content:space-between; gap:12px; padding:8px 16px; border-top:1px solid var(--line); color:#5c5c5c; font-size:12px; flex:none; }
+.foot { display:flex; justify-content:space-between; gap:12px; padding:8px 16px; border-top:1px solid var(--line); color:var(--mute); font-size:12px; flex:none; }
 .foot a { color:var(--mute); }
 @media (max-width: 760px) {
   .brand em, .foot span:first-child { display:none; }

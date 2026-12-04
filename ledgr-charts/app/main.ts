@@ -1,6 +1,5 @@
 // LEDGR Charts: live crypto charts, plus your LEDGR trades replayed on real candles.
 // Built on Vela (Apache-2.0, LuxAlgo). The Vela attribution mark stays on every chart, as its NOTICE requires.
-import { DARK_THEME } from '../src';
 import { VelaWorkspace } from '../src/workspace';
 import { BinanceProvider } from '../src/data/providers/binance';
 import { CoinbaseProvider } from '../src/data/providers/coinbase';
@@ -19,13 +18,10 @@ const ws = new VelaWorkspace('#chart', {
     symbol: 'BTCUSDT',
     timeframe: '60',
     live: true,
-    // LEDGR's look: pure black, quiet grid, green/red candles, Inter.
-    theme: { ...DARK_THEME, background: '#000000', gridColor: '#121212', borderColor: '#1f1f1f', textColor: '#a3a3a3', upColor: '#22c55e', downColor: '#ef4444', fontFamily: 'Inter, -apple-system, Segoe UI, Roboto, Arial, sans-serif' },
+    theme: 'dark', // Vela's own default look
     providers: { binance: () => new BinanceProvider(), coinbase: () => new CoinbaseProvider() },
     persist: true,
     autofocus: true,
-    upColor: '#22c55e',
-    downColor: '#ef4444',
 });
 
 let trades: Trade[] = store.get();
