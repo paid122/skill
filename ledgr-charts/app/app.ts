@@ -17,8 +17,8 @@ const signed = (v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}`;
 export function startApp(): void {
     const css = getComputedStyle(document.documentElement), v = (n: string) => css.getPropertyValue(n).trim();
     const chart = new LedgrChart($('chart'), {
-        bg: v('--bg'), grid: 'rgba(255,255,255,0.045)', text: v('--mute'), axis: v('--line'), up: v('--green'), down: v('--red'),
-        cross: 'rgba(209,212,220,0.35)', accent: v('--accent'), font: getComputedStyle(document.body).fontFamily,
+        bg: v('--bg'), grid: 'rgba(255,255,255,0.032)', text: v('--mute'), axis: v('--line'), up: v('--green'), down: v('--red'),
+        cross: 'rgba(160,180,230,0.4)', accent: v('--accent'), font: getComputedStyle(document.body).fontFamily,
     });
 
     const prefs = { symbol: 'BTCUSDT', tf: '1h', inds: ['ema21'] as Indicator[], type: 'candles' as ChartType, right: 'paper' as 'watch' | 'paper', ...load<Record<string, unknown>>(PREFS, {}) } as
@@ -130,7 +130,9 @@ export function startApp(): void {
     function renderWatch() {
         const row = (s: string, name: string) => {
             const q = wl[s], ch = q?.ch ?? null;
-            return `<button class="wl-row${s === prefs.symbol ? ' on' : ''}" data-s="${s}"><span><b>${esc(name)}</b><small>${isForex(s) ? 'Forex · every 20s' : 'Crypto · live'}</small></span><span>${q ? fmtP(q.p) : '—'}</span><span class="ch ${ch === null ? '' : ch >= 0 ? 'up' : 'down'}">${ch === null ? '' : `${signed(ch)}%`}</span></button>`;
+            const tag = isForex(s) ? (s.startsWith('X') ? s.slice(1, 3) : s.slice(0, 3)) : s.replace('USDT', '').slice(0, 4);
+            const hue = [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+            return `<button class="wl-row${s === prefs.symbol ? ' on' : ''}" data-s="${s}"><i class="coin" style="--h:${hue}">${tag}</i><span><b>${esc(name)}</b><small>${isForex(s) ? 'Forex · every 20s' : 'Crypto · live'}</small></span><span>${q ? fmtP(q.p) : '—'}</span><span class="ch ${ch === null ? '' : ch >= 0 ? 'up' : 'down'}">${ch === null ? '' : `${signed(ch)}%`}</span></button>`;
         };
         $('watch').innerHTML = `<div class="wl-head">Crypto · 24h change</div>${SYMBOLS.map((s) => row(s, pretty(s))).join('')}<div class="wl-head">Forex & metals</div>${FOREX.map((s) => row(s, FOREX_NAMES[s] ?? s)).join('')}`;
         $('watch').querySelectorAll<HTMLButtonElement>('.wl-row').forEach((b) => (b.onclick = () => { if (rp) return; sym.value = b.dataset.s!; sym.dispatchEvent(new Event('change')); }));
@@ -255,7 +257,7 @@ export function startApp(): void {
         endReplay();
         mode = 'live'; current = null; lastSeen = null;
         $('tab-live').classList.add('on'); $('tab-trades').classList.remove('on');
-        $('side').hidden = true; $('bar').hidden = true; liveTools(true); paper.show(true);
+        $('side').hidden = true; $('bar').hidden = true; liveTools(true); paper.show(true); void pollWatch();
         clearTrade(); stopLive?.(); stopLive = null;
         const token = ++liveToken, tf = tfNow();
         label = `${pretty(prefs.symbol)} · ${tf.label}`;
