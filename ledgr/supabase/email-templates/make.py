@@ -34,8 +34,9 @@ def notice(icon, text):
 </tr></table></td></tr>"""
 
 
-def page(pre, eyebrow, title, body, button, extra, after):
-    url = "{{ .ConfirmationURL }}"
+def page(kind, pre, eyebrow, title, body, button, extra, after):
+    # token_hash links work in any browser (e.g. inside the Gmail or Mail app), unlike {{ .ConfirmationURL }}.
+    url = f"{SITE}/auth/confirm?token_hash={{{{ .TokenHash }}}}&amp;type={kind}"
     return f"""<!doctype html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting">
@@ -70,8 +71,8 @@ def page(pre, eyebrow, title, body, button, extra, after):
 
 <tr><td class="px" style="padding:30px 40px 0 40px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-<td align="center" bgcolor="#ffffff" style="border-radius:14px;background:#ffffff;">
-<a href="{url}" target="_blank" style="display:block;padding:17px 24px;font-family:{FONT};font-size:16px;font-weight:700;color:#000000;text-decoration:none;border-radius:14px;">{button} &rarr;</a>
+<td align="center" bgcolor="#ffffff" style="border-radius:14px;background-color:#ffffff;background-image:linear-gradient(#ffffff,#ffffff);">
+<a href="{url}" target="_blank" style="display:block;padding:17px 24px;font-family:{FONT};font-size:16px;font-weight:700;color:#000000;text-decoration:none;border-radius:14px;border:2px solid #ffffff;background-color:#ffffff;background-image:linear-gradient(#ffffff,#ffffff);"><span style="color:#000000;-webkit-text-fill-color:#000000;">{button}&nbsp;&rarr;</span></a>
 </td></tr></table></td></tr>
 
 {extra}
@@ -104,22 +105,22 @@ WELCOME = features([
 ])
 
 T = {
-    "confirm-signup": ("One click and your trading journal is ready.", "ONE LAST STEP", "Confirm your email",
+    "confirm-signup": ("email", "One click and your trading journal is ready.", "ONE LAST STEP", "Confirm your email",
                        "Welcome to LEDGR. Confirm your email and your journal syncs to your account, safe on every device.",
                        "Confirm my email", WELCOME, "Didn't sign up for LEDGR? Ignore this email and no account will be created."),
-    "reset-password": ("Choose a new password for your LEDGR account.", "ACCOUNT SECURITY", "Reset your password",
+    "reset-password": ("recovery", "Choose a new password for your LEDGR account.", "ACCOUNT SECURITY", "Reset your password",
                        "Someone asked to reset the password for your LEDGR account. Choose a new one below. The link works for one hour.",
                        "Choose a new password", notice("shield", "<b style=\"color:#ffffff;\">Didn't ask for this?</b> Ignore this email. Your password stays the same and your journal is safe."),
                        "For your security, this link can only be used once."),
-    "magic-link": ("Your one-click sign-in link for LEDGR.", "SIGN IN", "Your sign-in link",
+    "magic-link": ("email", "Your one-click sign-in link for LEDGR.", "SIGN IN", "Your sign-in link",
                    "Click below to sign in to LEDGR. The link works once and expires in one hour.",
                    "Sign in to LEDGR", notice("shield", "<b style=\"color:#ffffff;\">Didn't try to sign in?</b> Ignore this email. Nobody can get in without this link."),
                    "Links like this are never sent unless someone asks for one."),
-    "change-email": ("Confirm the new email for your LEDGR account.", "ACCOUNT SECURITY", "Confirm your new email",
+    "change-email": ("email_change", "Confirm the new email for your LEDGR account.", "ACCOUNT SECURITY", "Confirm your new email",
                      "Click below to make {{ .NewEmail }} the email for your LEDGR account.",
                      "Confirm new email", notice("shield", "<b style=\"color:#ffffff;\">Didn't ask for this?</b> Ignore this email and your email stays the same."),
                      "Your journal and settings stay exactly as they are."),
-    "invite": ("You're invited to LEDGR, the trading journal built for discipline.", "YOU'RE INVITED", "Join LEDGR",
+    "invite": ("invite", "You're invited to LEDGR, the trading journal built for discipline.", "YOU'RE INVITED", "Join LEDGR",
                "You've been invited to LEDGR, the trading journal built for discipline. Accept below to set up your account.",
                "Accept invite", WELCOME, "Weren't expecting this? You can ignore this email."),
 }
