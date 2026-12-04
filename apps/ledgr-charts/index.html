@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#000000" />
+    <title>LEDGR Charts</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="LEDGR home">
+          <img src="/ledgr-mark.svg" alt="" width="28" height="28" />
+          <span class="wordmark">LEDGR</span>
+          <span class="product">Charts</span>
+        </a>
+        <div class="ticker" aria-live="polite">
+          <span class="ticker-symbol" id="hdr-symbol">—</span>
+          <span class="ticker-price num" id="hdr-price">—</span>
+          <span class="ticker-change num" id="hdr-change"></span>
+        </div>
+        <div class="topbar-actions">
+          <span class="demo-badge" id="demo-badge" hidden>Demo data</span>
+          <button class="btn btn-ghost" id="toggle-journal" aria-expanded="true" aria-controls="journal">
+            Journal
+          </button>
+        </div>
+      </header>
+
+      <main class="layout">
+        <section class="chart-wrap" aria-label="Price chart">
+          <div id="chart"></div>
+        </section>
+
+        <aside class="journal" id="journal" aria-label="Trade journal">
+          <section class="panel stats" aria-labelledby="stats-h">
+            <div class="panel-head">
+              <h2 id="stats-h">Performance</h2>
+              <div class="seg" role="group" aria-label="Scope">
+                <button class="seg-btn is-on" data-scope="all" aria-pressed="true">All</button>
+                <button class="seg-btn" data-scope="symbol" aria-pressed="false">This symbol</button>
+              </div>
+            </div>
+            <div class="kpi-net">
+              <span class="label">Net P&amp;L</span>
+              <span class="value num" id="kpi-net">0.00</span>
+            </div>
+            <svg class="equity" id="equity" viewBox="0 0 300 64" preserveAspectRatio="none" aria-label="Equity curve"></svg>
+            <dl class="kpis">
+              <div><dt>Win rate</dt><dd class="num" id="kpi-win">—</dd></div>
+              <div><dt>Profit factor</dt><dd class="num" id="kpi-pf">—</dd></div>
+              <div><dt>Closed</dt><dd class="num" id="kpi-count">0</dd></div>
+              <div><dt>Avg win</dt><dd class="num" id="kpi-avgw">—</dd></div>
+              <div><dt>Avg loss</dt><dd class="num" id="kpi-avgl">—</dd></div>
+              <div><dt>Open P&amp;L</dt><dd class="num" id="kpi-open">—</dd></div>
+            </dl>
+          </section>
+
+          <section class="panel" aria-labelledby="log-h">
+            <div class="panel-head">
+              <h2 id="log-h">Log trade</h2>
+              <button class="btn btn-ghost btn-sm" type="button" id="use-price">Use last price</button>
+            </div>
+            <form id="trade-form" class="form" autocomplete="off">
+              <div class="row">
+                <label class="field grow">
+                  <span>Symbol</span>
+                  <input name="symbol" required spellcheck="false" />
+                </label>
+                <div class="field">
+                  <span>Side</span>
+                  <div class="seg seg-side" role="radiogroup" aria-label="Side">
+                    <label><input type="radio" name="side" value="long" checked /><span>Long</span></label>
+                    <label><input type="radio" name="side" value="short" /><span>Short</span></label>
+                  </div>
+                </div>
+              </div>
+              <div class="row">
+                <label class="field grow">
+                  <span>Entry price</span>
+                  <input name="entryPrice" type="number" step="any" min="0" required inputmode="decimal" />
+                </label>
+                <label class="field grow">
+                  <span>Quantity</span>
+                  <input name="qty" type="number" step="any" min="0" value="1" required inputmode="decimal" />
+                </label>
+              </div>
+              <label class="field">
+                <span>Entry time</span>
+                <input name="entryTime" type="datetime-local" required />
+              </label>
+              <details class="exit-fields">
+                <summary>Already closed? Add exit</summary>
+                <div class="row">
+                  <label class="field grow">
+                    <span>Exit price</span>
+                    <input name="exitPrice" type="number" step="any" min="0" inputmode="decimal" />
+                  </label>
+                  <label class="field grow">
+                    <span>Exit time</span>
+                    <input name="exitTime" type="datetime-local" />
+                  </label>
+                </div>
+              </details>
+              <label class="field">
+                <span>Notes</span>
+                <textarea name="notes" rows="2" placeholder="Setup, reason, emotion…"></textarea>
+              </label>
+              <button class="btn btn-primary" type="submit">Add to journal</button>
+            </form>
+          </section>
+
+          <section class="panel trades" aria-labelledby="trades-h">
+            <div class="panel-head">
+              <h2 id="trades-h">Trades</h2>
+              <div class="panel-tools">
+                <button class="btn btn-ghost btn-sm" type="button" id="export-csv">Export CSV</button>
+              </div>
+            </div>
+            <ul class="trade-list" id="trade-list"></ul>
+            <p class="empty" id="trades-empty">No trades yet. Log one above, and it appears on the chart.</p>
+          </section>
+        </aside>
+      </main>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

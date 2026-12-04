@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="LEDGR">
+  <rect x="24" y="24" width="976" height="976" rx="236" fill="#000" stroke="#333" stroke-width="48"/>
+  <path d="M240 192h96v544h464v96H240z" fill="#fff"/>
+  <rect x="408" y="392" width="272" height="48" rx="24" fill="#999"/>
+  <rect x="408" y="568" width="352" height="48" rx="24" fill="#999"/>
+</svg>
