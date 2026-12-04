@@ -2,6 +2,7 @@
 // Drawn by LEDGR's own chart engine (./chart/LedgrChart.ts).
 import { type Bar, type Indicator, LedgrChart } from './chart/LedgrChart';
 import { history, stream, SYMBOLS, TIMEFRAMES } from './market';
+import { mountPaper } from './paperUi';
 import { avgEntry, candlesFor, duration, entries, exits, money, netPnl, readBackup, rMultiple, SAMPLE, span, type Trade } from './ledgr';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -26,12 +27,13 @@ export function startApp(): void {
     let stopLive: (() => void) | null = null;
     let liveToken = 0;
     let label = '';
+    const paper = mountPaper($('paper'), chart, () => prefs.symbol);
 
     // ── toolbar ────────────────────────────────────────────────────────────
     const sym = $<HTMLSelectElement>('sym');
     sym.innerHTML = SYMBOLS.map((s) => `<option value="${s}">${s.replace('USDT', '/USDT')}</option>`).join('');
     sym.value = prefs.symbol;
-    sym.onchange = () => { prefs.symbol = sym.value; save(PREFS, prefs); void goLive(); };
+    sym.onchange = () => { prefs.symbol = sym.value; save(PREFS, prefs); void goLive().then(() => paper.symbolChanged()); };
     $('tfs').innerHTML = TIMEFRAMES.map((t) => `<button data-tf="${t.id}">${t.label}</button>`).join('');
     const markTf = () => $('tfs').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.tf === prefs.tf));
     $('tfs').querySelectorAll('button').forEach((b) => (b.onclick = () => { prefs.tf = b.dataset.tf!; save(PREFS, prefs); markTf(); void goLive(); }));
@@ -64,7 +66,7 @@ export function startApp(): void {
     async function goLive() {
         mode = 'live'; current = null;
         $('tab-live').classList.add('on'); $('tab-trades').classList.remove('on');
-        $('side').hidden = true; $('bar').hidden = true; liveTools(true);
+        $('side').hidden = true; $('bar').hidden = true; liveTools(true); paper.show(true);
         clearTrade(); stopLive?.(); stopLive = null;
         const token = ++liveToken, tf = TIMEFRAMES.find((t) => t.id === prefs.tf) ?? TIMEFRAMES[3];
         label = `${prefs.symbol.replace('USDT', '/USDT')} · ${tf.label}`;
@@ -75,7 +77,9 @@ export function startApp(): void {
             chart.setData(bars, tf.ms);
             chart.setLastPriceLine(true);
             note(null);
-            stopLive = stream(prefs.symbol, tf.id, (b) => { if (token === liveToken) chart.update(b); });
+            const s0 = prefs.symbol;
+            paper.onPrice(s0, bars[bars.length - 1].c);
+            stopLive = stream(s0, tf.id, (b) => { if (token === liveToken) { chart.update(b); paper.onPrice(s0, b.c); } });
         } catch {
             if (token === liveToken) note('<h2>Couldn’t load live prices</h2>Binance didn’t answer. Check your connection and try again.');
         }
@@ -150,14 +154,14 @@ export function startApp(): void {
         mode = 'trades';
         stopLive?.(); stopLive = null; liveToken++;
         $('tab-trades').classList.add('on'); $('tab-live').classList.remove('on');
-        $('side').hidden = !trades.length; liveTools(false);
+        $('side').hidden = !trades.length; liveTools(false); paper.show(false);
         renderList();
         if (!trades.length) { $('bar').hidden = true; emptyState(); }
         else if (!current || current.id === SAMPLE.id) void showTrade(visible()[0] ?? trades[0]);
     }
 
     async function showTrade(t: Trade) {
-        stopLive?.(); stopLive = null; liveToken++; liveTools(false);
+        stopLive?.(); stopLive = null; liveToken++; liveTools(false); paper.show(false);
         current = t; renderList();
         note('<h2>Loading candles…</h2>');
         const res = await candlesFor(t);

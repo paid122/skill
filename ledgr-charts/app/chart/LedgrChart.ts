@@ -7,6 +7,8 @@ export interface Marker { t: number; price: number; side: 'buy' | 'sell'; label:
 export interface Position { from: number; to: number; entry: number; stop: number; target: number; long: boolean }
 export interface Theme { bg: string; grid: string; text: string; axis: string; up: string; down: string; cross: string; accent: string; font: string }
 export type Indicator = 'ema9' | 'ema21' | 'vwap';
+/** A horizontal price line (paper orders: entry, stop, target). Draggable ones can be moved with the mouse or a finger. */
+export interface PriceLine { id: string; price: number; color: string; label: string; draggable?: boolean; dashed?: boolean }
 
 const AXIS_W = 70, AXIS_H = 26, TOP = 8;
 const IND_COLORS: Record<Indicator, string> = { ema9: '#f5b041', ema21: '#5dade2', vwap: '#c39bd3' };
@@ -24,6 +26,10 @@ export class LedgrChart {
     private path: { t1: number; p1: number; t2: number; p2: number; color: string } | null = null;
     private on = new Set<Indicator>();
     private showLast = true;
+    private lines: PriceLine[] = [];
+    private lineDrag: { id: string } | null = null;
+    private onDrag: (id: string, price: number, done: boolean) => void = () => {};
+    private scale = { lo: 0, hi: 1, top: TOP, span: 1 };
     private cache = new Map<Indicator, (number | null)[]>();
     private raf = 0;
     private dpr = 1;
@@ -65,6 +71,12 @@ export class LedgrChart {
     }
 
     setMarkers(m: Marker[]) { this.markers = m; this.request(); }
+    setLines(l: PriceLine[]) { this.lines = l; this.request(); }
+    onLineDrag(fn: (id: string, price: number, done: boolean) => void) { this.onDrag = fn; }
+    lastPrice() { return this.bars[this.bars.length - 1]?.c ?? null; }
+    private priceAt(y: number) { const s = this.scale; return s.hi - ((y - s.top) / s.span) * (s.hi - s.lo); }
+    private yAt(p: number) { const s = this.scale; return s.top + ((s.hi - p) / (s.hi - s.lo)) * s.span; }
+    private lineNear(x: number, y: number) { if (x > this.w - AXIS_W + 60) return null; return this.lines.find((l) => l.draggable && Math.abs(this.yAt(l.price) - y) < 7) ?? null; }
     setPosition(p: Position | null) { this.position = p; this.request(); }
     setPath(p: { t1: number; p1: number; t2: number; p2: number; color: string } | null) { this.path = p; this.request(); }
     /** The dashed latest-price line (off for replays, where "latest" means nothing). */
@@ -119,11 +131,15 @@ export class LedgrChart {
         }, { passive: false });
         c.addEventListener('pointerdown', (e) => {
             c.setPointerCapture(e.pointerId);
+            const hit = this.pointers.size === 0 ? this.lineNear(e.offsetX, e.offsetY) : null;
+            if (hit) { this.lineDrag = { id: hit.id }; c.style.cursor = 'ns-resize'; return; }
             this.pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
             if (this.pointers.size === 2) { const [a, b] = [...this.pointers.values()]; this.pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y), spacing: this.spacing }; this.drag = null; }
             else this.drag = { x: e.offsetX, offset: this.offset };
         });
         c.addEventListener('pointermove', (e) => {
+            if (this.lineDrag) { this.onDrag(this.lineDrag.id, this.priceAt(e.offsetY), false); this.mouse = { x: e.offsetX, y: e.offsetY }; this.request(); return; }
+            if (!this.drag && !this.pinch && e.pointerType === 'mouse') c.style.cursor = this.lineNear(e.offsetX, e.offsetY) ? 'ns-resize' : 'crosshair';
             if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
             if (this.pinch && this.pointers.size === 2) {
                 const [a, b] = [...this.pointers.values()];
@@ -135,7 +151,7 @@ export class LedgrChart {
             this.mouse = e.pointerType === 'mouse' || this.drag ? { x: e.offsetX, y: e.offsetY } : this.mouse;
             this.request();
         });
-        const up = (e: PointerEvent) => { this.pointers.delete(e.pointerId); if (this.pointers.size < 2) this.pinch = null; if (!this.pointers.size) { this.drag = null; c.style.cursor = 'crosshair'; } };
+        const up = (e: PointerEvent) => { if (this.lineDrag) { this.onDrag(this.lineDrag.id, this.priceAt(e.offsetY), true); this.lineDrag = null; c.style.cursor = 'crosshair'; return; } this.pointers.delete(e.pointerId); if (this.pointers.size < 2) this.pinch = null; if (!this.pointers.size) { this.drag = null; c.style.cursor = 'crosshair'; } };
         c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
         c.addEventListener('pointerleave', () => { this.mouse = null; this.request(); });
         c.addEventListener('dblclick', () => { this.spacing = 9; this.offset = -4; this.request(); });
@@ -190,11 +206,13 @@ export class LedgrChart {
             const x1 = this.xOfTime(this.position.from), x2 = this.xOfTime(this.position.to);
             if (x2 > 0 && x1 < pw) { lo = Math.min(lo, this.position.stop, this.position.target); hi = Math.max(hi, this.position.stop, this.position.target); }
         }
+        for (const l of this.lines) { lo = Math.min(lo, l.price); hi = Math.max(hi, l.price); }
         if (!Number.isFinite(lo)) { lo = 0; hi = 1; }
         const pad = (hi - lo) * 0.08 || hi * 0.01 || 1;
         lo -= pad; hi += pad;
         const volH = ph * 0.16;
         const Y = (p: number) => TOP + (hi - p) / (hi - lo) * (ph - TOP - volH * 0.6);
+        this.scale = { lo, hi, top: TOP, span: ph - TOP - volH * 0.6 };
 
         // Grid + price axis.
         const step = niceStep((hi - lo) / Math.max(3, Math.floor(ph / 70)));
@@ -285,7 +303,19 @@ export class LedgrChart {
             ctx.fillStyle = '#fff'; ctx.fillText(m.label, x, buy ? ty + 2.5 : ty - 2.5);
             ctx.font = `11px ${T.font}`;
         }
+        // Price lines (paper orders).
+        for (const l of this.lines) {
+            const y = Math.round(Y(l.price)) + 0.5;
+            ctx.strokeStyle = l.color; ctx.lineWidth = 1.2; ctx.setLineDash(l.dashed ? [6, 4] : []);
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(pw, y); ctx.stroke(); ctx.setLineDash([]);
+            ctx.font = `600 11px ${T.font}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+            const text = l.draggable ? `${l.label}  ⇅` : l.label, tw = ctx.measureText(text).width + 12;
+            ctx.fillStyle = l.color; roundRect(ctx, pw - tw - 8, y - 9, tw, 18, 3); ctx.fill();
+            ctx.fillStyle = '#fff'; ctx.fillText(text, pw - tw - 2, y);
+            ctx.font = `11px ${T.font}`;
+        }
         ctx.restore();
+        for (const l of this.lines) { const y = Y(l.price); if (y > 0 && y < ph) this.tag(pw, y, fmt(l.price, dec), l.color); }
 
         // Last price line + tag.
         const lastBar = this.bars[this.bars.length - 1];
