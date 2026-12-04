@@ -81,3 +81,29 @@ export async function candlesFor(t: Trade): Promise<{ bars: OHLCV[]; timeframe: 
         return { error: 'Couldn’t reach Binance for candles. Check your connection and try again.' };
     }
 }
+
+/** Profit in R (multiples of the risk to the stop), or null without a stop. */
+export function rMultiple(t: Trade): number | null {
+    const e = avgEntry(t), net = netPnl(t);
+    if (e === null || net === null || t.stopPrice === null) return null;
+    const qty = entries(t).reduce((s, x) => s + x.quantity, 0);
+    const risk = Math.abs(e - t.stopPrice) * qty * t.pointValue;
+    return risk > 0 ? net / risk : null;
+}
+
+export function duration(t: Trade): string | null {
+    const s = span(t);
+    if (!s || s.to === s.from) return null;
+    const m = Math.round((s.to - s.from) / 60e3);
+    return m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h`;
+}
+
+/** Clearly labelled sample (not a real trade), so the replay can be tried without a backup. */
+export const SAMPLE: Trade = {
+    id: 'sample', number: 0, symbol: 'BTCUSD', direction: 'long', date: '2026-12-03',
+    executions: [
+        { kind: 'entry', price: 52800, quantity: 0.1, time: '2026-12-03T14:52:00Z' },
+        { kind: 'exit', price: 54400, quantity: 0.1, time: '2026-12-03T16:00:00Z' },
+    ],
+    pointValue: 1, stopPrice: 52200, targetPrice: 54600, manualNet: null, fees: 0, setup: 'Sample trade', grade: null, chart: null,
+};
