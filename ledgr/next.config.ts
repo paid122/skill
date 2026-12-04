@@ -3,6 +3,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // LEDGR Charts (built from ../ledgr-charts with `npm run app:ledgr`) is a static app in public/charts.
+  async rewrites() {
+    return [{ source: "/charts", destination: "/charts/index.html" }];
+  },
   async headers() {
     return [
       {

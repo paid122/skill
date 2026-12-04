@@ -108,7 +108,8 @@
     "lint:css": "node scripts/lint-css.mjs",
     "new-component": "node packages/vela-ui/scripts/new-component.mjs",
     "app": "vite -c vite.app.config.ts",
-    "app:build": "vite build -c vite.app.config.ts"
+    "app:build": "vite build -c vite.app.config.ts",
+    "app:ledgr": "vite build -c vite.app.config.ts --base /charts/ --outDir ../../ledgr/public/charts --emptyOutDir"
   },
   "devDependencies": {
     "eslint": "^9.0.0",
