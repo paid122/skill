@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LEDGR Charts</title>
+<meta name="description" content="Live charts and your LEDGR trades, replayed on the real candles.">
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="https://www.ledgrjournal.app" target="_blank" rel="noopener"><img src="/icon-192.png" alt="" width="26" height="26"><span>LEDGR</span><em>Charts</em></a>
+  <nav class="tabs">
+    <button id="tab-live" class="on">Live</button>
+    <button id="tab-trades">My trades <b id="count"></b></button>
+  </nav>
+  <label class="import">Import LEDGR backup<input id="file" type="file" accept="application/json,.json" hidden></label>
+</header>
+<div class="body">
+  <aside id="side" hidden>
+    <div class="side-head"><span>Your trades</span><button id="clear" title="Remove the imported trades from this browser">Clear</button></div>
+    <ol id="list"></ol>
+  </aside>
+  <main>
+    <div id="chart"></div>
+    <div id="note" hidden></div>
+  </main>
+</div>
+<footer class="foot">
+  <span>Your backup never leaves this browser. Not financial advice.</span>
+  <span>Charts by <a href="https://velacharts.dev" target="_blank" rel="noopener">Vela</a> (LuxAlgo, Apache-2.0)</span>
+</footer>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
