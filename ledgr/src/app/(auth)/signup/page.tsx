@@ -14,10 +14,24 @@ export default function SignupPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [checkMsg, setCheckMsg] = useState<string | null>(null);
 
   // After sign-up, keep trying to log in here (password stays in this tab's memory only), so confirming
-  // the email on another device, e.g. a phone, logs this device in too. Checks every 15s and the moment
+  // the email on another device, e.g. a phone, logs this device in too. Checks every 10s and the moment
   // the person comes back to this tab; stops after 30 minutes.
+  const tryLogin = async () => {
+    const { data, error: err } = await supabase()!.auth.signInWithPassword({ email: email.trim(), password }).catch((e) => ({ data: { session: null }, error: e }));
+    if (data.session) { router.replace("/dashboard"); return null; }
+    return err as { message?: string } | null;
+  };
+  const checkNow = async () => {
+    setChecking(true); setCheckMsg(null);
+    const err = await tryLogin();
+    setChecking(false);
+    if (err) setCheckMsg((err.message ?? "").toLowerCase().includes("not confirmed") ? "Not confirmed yet. Tap the button in the email first, then try again." : authMessage(err));
+  };
+
   useEffect(() => {
     if (!sent) return;
     const sb = supabase();
@@ -31,7 +45,7 @@ export default function SignupPage() {
       busyTry = false;
       if (data.session && !stop) { stop = true; router.replace("/dashboard"); }
     };
-    const timer = setInterval(attempt, 15_000);
+    const timer = setInterval(attempt, 10_000);
     const onBack = () => { if (document.visibilityState === "visible") attempt(); };
     window.addEventListener("focus", onBack);
     document.addEventListener("visibilitychange", onBack);
@@ -58,6 +72,9 @@ export default function SignupPage() {
         <h1 className="text-[28px] font-semibold tracking-tight">Check your inbox</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-ink/60">We sent a confirmation link to <span className="text-ink">{email}</span>. Open it on any device, like your phone. Keep this page open and it will log you in here automatically.</p>
         <p className="mt-3 rounded-xl border border-ink/15 bg-ink/[0.03] px-3.5 py-2.5 text-[13.5px] text-ink/70">Not there after a minute? Check your <span className="font-medium text-ink">Spam</span> or <span className="font-medium text-ink">Promotions</span> folder, and mark it “Not spam” so future emails arrive normally.</p>
+        <div className="mt-6"><AuthButton type="button" busy={checking} onClick={checkNow}>I&apos;ve confirmed it, log me in</AuthButton></div>
+        <AuthError message={checkMsg} />
+        <p className="mt-3 text-[13px] text-ink/45">Waiting for you to confirm… this page checks by itself every few seconds.</p>
         <Link href="/login" className="mt-8 inline-block text-[14px] text-ink underline-offset-4 hover:underline">Back to log in</Link>
       </div>
     );
