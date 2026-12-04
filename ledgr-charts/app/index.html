@@ -20,7 +20,7 @@
       <ul>
         <li>Replay your LEDGR trades on real candles</li>
         <li>See your entry, exit, stop and target in one look</li>
-        <li>Live charts with 70+ indicators and drawing tools</li>
+        <li>Live crypto charts with EMA and VWAP</li>
       </ul>
     </div>
   </div>
@@ -49,7 +49,7 @@
         <button id="back" class="link" type="button">Back to log in</button>
       </div>
     </div>
-    <p class="legal">Not financial advice. Charts by <a href="https://velacharts.dev" target="_blank" rel="noopener">Vela</a>.</p>
+    <p class="legal">Not financial advice.</p>
   </div>
 </section>
 
@@ -79,14 +79,22 @@
     <button id="clear" class="clear">Remove imported trades</button>
   </aside>
   <main>
+    <div class="ctools">
+      <select id="sym" aria-label="Symbol"></select>
+      <div class="seg" id="tfs" aria-label="Timeframe"></div>
+      <div class="seg" id="inds" aria-label="Indicators">
+        <button data-i="ema9">EMA 9</button><button data-i="ema21">EMA 21</button><button data-i="vwap">VWAP</button>
+      </div>
+      <button id="shot" class="icon" title="Save a picture of the chart"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2 5h2.5l1.2-1.8h4.6L11.5 5H14v8H2z"/><circle cx="8" cy="9" r="2.4"/></svg></button>
+    </div>
     <div id="bar" hidden></div>
-    <div class="stage"><div id="chart"></div><div id="note" hidden></div></div>
+    <div class="stage"><div id="chart"></div><div id="legend"></div><div id="note" hidden></div></div>
   </main>
 </div>
 <div id="drop" hidden><div>Drop your LEDGR backup to replay your trades</div></div>
 <footer class="foot">
   <span>Your backup is read in this browser and never uploaded. Not financial advice.</span>
-  <span>Charts by <a href="https://velacharts.dev" target="_blank" rel="noopener">Vela</a> · Apache-2.0</span>
+  <span>Market data: Binance</span>
 </footer>
 </div>
 <script type="module" src="./main.ts"></script>
