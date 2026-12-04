@@ -48,3 +48,13 @@ EUR/USD, GBP/USD, AUD/USD, NZD/USD, gold (XAU/USD) and silver (XAG/USD) come fro
 - The free plan has no tick stream, so the chart asks for the newest candles every 20 seconds while the tab is open.
   Responses are cached at Vercel's edge (15s for the latest candles, 60s for history) so all visitors share them.
 - The free plan allows about 8 requests a minute and 800 a day. When it runs out, the chart says so.
+
+## Tools
+
+- **Drawing tools** (left bar): trend line, ray, horizontal line, rectangle, Fib retracement, measure, long and short
+  position boxes, price alerts. Magnet snaps to candle highs/lows/opens/closes. Drawings are saved per chart in this browser.
+  Shortcuts: Alt+T/R/H/B/F/M/L/S/A, Delete removes the selected drawing, Esc cancels.
+- **Indicators**: EMA 9/21/50/200, VWAP, Bollinger Bands, and RSI and MACD in their own panes.
+- **Chart types**: candles, Heikin Ashi, line, area. Countdown to candle close on the price tag.
+- **Watchlist** with live 24h change, **price alerts** (sound + browser notification while the page is open).
+- **Bar replay**: pick a past candle, then play or step the market forward and practise Buy/Sell/Close with a running score.
