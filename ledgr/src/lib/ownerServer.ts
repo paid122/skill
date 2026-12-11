@@ -28,3 +28,22 @@ export async function ownerFor(req: Request, sb: SupabaseClient): Promise<{ emai
   if (i < 0 || !data.user!.email_confirmed_at) return "not-owner";
   return { email, role: i === 0 ? "Owner" : "Co-owner" };
 }
+
+/**
+ * LEDGR_GIFT_PLANS: plans the owner gives away by email, without MatrixX or a payment. Entries are separated by
+ * commas or new lines, each `email`, `email:pro` or `email:plus:2027-01-31` (plan defaults to plus; the date is the
+ * last day it's on, and without one it stays on until the entry is removed). Read on the server only.
+ */
+export function giftedPlan(email: string | null | undefined, now = Date.now()): { plan: "plus" | "pro"; until: string | null } | null {
+  const me = (email ?? "").trim().toLowerCase();
+  if (!me) return null;
+  for (const raw of clean(process.env.LEDGR_GIFT_PLANS).split(/[,\s]+/)) {
+    const [e, p, d] = raw.trim().toLowerCase().split(":");
+    if (e !== me) continue;
+    const plan = p === "pro" ? "pro" : "plus";
+    const until = d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
+    if (until && Date.parse(`${until}T23:59:59Z`) < now) return null;
+    return { plan, until };
+  }
+  return null;
+}

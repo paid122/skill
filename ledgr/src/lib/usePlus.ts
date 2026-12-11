@@ -2,7 +2,7 @@
 /**
  * Which LEDGR plan is on for this person: "free", "plus" (LEDGR+) or "pro" (LEDGR Pro).
  * From their connected MatrixX account's paid plan (Starter → LEDGR+, Plus or higher → LEDGR Pro)
- * while it hasn't ended; LEDGR's owner and co-owners always get Pro. Checked once, then cached for
+ * while it hasn't ended, or a plan the owner gave their email (LEDGR_GIFT_PLANS); LEDGR's owner and co-owners always get Pro. Checked once, then cached for
  * the session (5 minutes). This unlocks features in the browser; payments happen in MatrixX.
  */
 import { useEffect, useState } from "react";
@@ -23,12 +23,19 @@ async function check(): Promise<PlanId> {
     if (c && Date.now() - c.at < 5 * 60_000) return c.v;
   } catch { /* ignore */ }
   let v: PlanId = "free";
-  const uid = (await supabase()?.auth.getSession().catch(() => null))?.data.session?.user.id;
+  const session = (await supabase()?.auth.getSession().catch(() => null))?.data.session;
+  const uid = session?.user.id;
   if (uid && (await loadBadges())[uid]) v = "pro";
+  // A plan the owner gave this email (LEDGR_GIFT_PLANS), no MatrixX needed.
+  if (v !== "pro" && session?.access_token) {
+    const g = await fetch("/api/plus/gift", { headers: { authorization: `Bearer ${session.access_token}` }, cache: "no-store" }).then((x) => x.json()).catch(() => null) as { plan?: { plan?: PlanId } | null } | null;
+    if (g?.plan?.plan === "pro" || g?.plan?.plan === "plus") v = g.plan.plan;
+  }
   const k = getMatrixxKey();
-  if (v === "free" && k) {
+  if (v !== "pro" && k) {
     const r = await fetch("/api/plus/status", { headers: { "x-matrixx-key": k }, cache: "no-store" }).then((x) => x.json()).catch(() => null) as { plan?: { paid?: boolean; tier?: string; period_end?: string | null } | null } | null;
-    v = planFromMatrixx(r?.plan);
+    const m = planFromMatrixx(r?.plan);
+    if (RANK[m] > RANK[v]) v = m;
   }
   try { sessionStorage.setItem(KEY, JSON.stringify({ v, at: Date.now() })); } catch { /* ignore */ }
   return v;
