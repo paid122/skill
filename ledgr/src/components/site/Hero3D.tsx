@@ -116,64 +116,7 @@ export function Hero3D({ className }: { className?: string }) {
       const dust = new THREE.Points(dustGeo, dustMat);
       scene.add(dust);
 
-      // --- A candlestick chart built in 3D, standing on a ruled floor behind the mark ---
-      const ground = new THREE.Group();
-      scene.add(ground);
-      const bull = new THREE.MeshPhysicalMaterial({ color: 0x0b0b0b, metalness: 0.75, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08 });
-      const bear = new THREE.MeshPhysicalMaterial({ color: 0xb9b9b9, metalness: 0.3, roughness: 0.45, clearcoat: 0.6 });
-      const wickMat = new THREE.MeshBasicMaterial({ color: 0x0b0b0b, transparent: true, opacity: 0.55 });
-      const N_C = 32, STEP = 0.42;
-      const rnd = (n: number) => { const x = Math.sin(n * 127.1 + 11.3) * 43758.5453; return x - Math.floor(x); };
-      const ohlc: { o: number; c: number; h: number; l: number }[] = [];
-      let px = 1;
-      for (let i = 0; i < N_C; i++) {
-        const o = px, c = 1 + i * 0.085 + Math.sin(i * 0.55) * 0.38 + (rnd(i) - 0.5) * 0.34; // pullbacks inside a rising trend
-        ohlc.push({ o, c, h: Math.max(o, c) + rnd(i + 99) * 0.28, l: Math.min(o, c) - rnd(i + 199) * 0.28 });
-        px = c;
-      }
-      const lo = Math.min(...ohlc.map((k) => k.l)), hi = Math.max(...ohlc.map((k) => k.h));
-      const Y = (v: number) => 0.3 + ((v - lo) / (hi - lo)) * 4.3;
-      const chart = new THREE.Group();
-      const candleData: { g: import("three").Group; delay: number }[] = [];
-      const boxGeo = new THREE.BoxGeometry(0.24, 1, 0.24);
-      const wickGeo = new THREE.CylinderGeometry(0.014, 0.014, 1, 6);
-      let liveBody: import("three").Mesh | null = null, liveBase = 0, liveTop = 0;
-      ohlc.forEach((k, i) => {
-        const g = new THREE.Group();
-        const up = k.c >= k.o;
-        const y0 = Y(Math.min(k.o, k.c)), y1 = Math.max(Y(Math.max(k.o, k.c)), y0 + 0.06);
-        const body = new THREE.Mesh(boxGeo, up ? bull : bear);
-        body.scale.y = y1 - y0; body.position.y = (y0 + y1) / 2; body.castShadow = true;
-        const wick = new THREE.Mesh(wickGeo, wickMat);
-        wick.scale.y = Y(k.h) - Y(k.l); wick.position.y = (Y(k.h) + Y(k.l)) / 2;
-        g.add(body, wick);
-        g.position.x = (i - (N_C - 1) / 2) * STEP;
-        chart.add(g);
-        candleData.push({ g, delay: 0.25 + i * 0.035 });
-        if (i === N_C - 1) { liveBody = body; liveBase = y0; liveTop = y1; }
-      });
-      ground.add(chart);
-
-      // Ruled floor: thin grid lines that fade out with distance
-      const gridMat = new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false,
-        uniforms: { uColor: { value: new THREE.Color(0x000000) }, uOpacity: { value: 0.16 } },
-        vertexShader: "varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-        fragmentShader: "varying vec2 vP; uniform vec3 uColor; uniform float uOpacity; void main(){ vec2 c = vP / 0.8; vec2 g = abs(fract(c - 0.5) - 0.5) / fwidth(c); float line = 1.0 - min(min(g.x, g.y), 1.0); float fall = 1.0 - smoothstep(3.0, 15.0, length(vP)); gl_FragColor = vec4(uColor, line * uOpacity * fall); }",
-      });
-      const grid = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), gridMat);
-      grid.rotation.x = -Math.PI / 2;
-      const shadowMat = new THREE.ShadowMaterial({ opacity: 0.22 });
-      const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), shadowMat);
-      shadowPlane.rotation.x = -Math.PI / 2; shadowPlane.position.y = 0.002; shadowPlane.receiveShadow = true;
-      ground.add(grid, shadowPlane);
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      mark.traverse((o) => { o.castShadow = true; });
-
-      const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(5, 9, 7); scene.add(key);
-      key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0006; key.shadow.radius = 6;
-      Object.assign(key.shadow.camera, { left: -14, right: 14, top: 12, bottom: -12, near: 0.5, far: 50 }); key.shadow.camera.updateProjectionMatrix();
+      const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(4, 5, 6); scene.add(key);
       const rim = new THREE.DirectionalLight(0xffffff, 1.4); rim.position.set(-6, -2, -4); scene.add(rim);
 
       // --- Theme (follows the site's light/dark toggle) ----------------------
@@ -182,8 +125,6 @@ export function Hero3D({ className }: { className?: string }) {
         white.color.set(dark ? 0xf2f2f2 : 0x0b0b0b); white.metalness = dark ? 0.2 : 0.85;
         ribbonMat.color.set(dark ? 0xe8e8e8 : 0x0b0b0b); ribbonMat.metalness = dark ? 0.25 : 0.85;
         graphite.color.set(dark ? 0x9a9a9a : 0x3a3a3a);
-        bull.color.set(dark ? 0xf0f0f0 : 0x0b0b0b); bull.metalness = dark ? 0.2 : 0.75; bear.color.set(dark ? 0x4a4a4a : 0xb9b9b9); wickMat.color.set(dark ? 0xffffff : 0x0b0b0b);
-        gridMat.uniforms.uColor.value.set(dark ? 0xffffff : 0x000000); gridMat.uniforms.uOpacity.value = dark ? 0.14 : 0.16; shadowMat.opacity = dark ? 0.5 : 0.22;
         lineMat.color.set(dark ? 0xffffff : 0x000000); lineMat.opacity = dark ? 0.09 : 0.08;
         dustMat.color.set(dark ? 0xffffff : 0x000000); dustMat.opacity = dark ? 0.5 : 0.35;
         renderer.toneMappingExposure = dark ? 1.05 : 1.15;
@@ -196,7 +137,6 @@ export function Hero3D({ className }: { className?: string }) {
       const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
       let baseX = 0;
       let scrollFactor = 1.2;
-      let camZ = 13, floorY = -1.75;
       const onMove = (e: PointerEvent) => { pointer.tx = (e.clientX / window.innerWidth - 0.5) * 2; pointer.ty = (e.clientY / window.innerHeight - 0.5) * 2; };
       window.addEventListener("pointermove", onMove, { passive: true });
 
@@ -209,15 +149,10 @@ export function Hero3D({ className }: { className?: string }) {
         // Desktop: the canvas fills the hero and the mark sits right of the headline.
         // Mobile: the canvas is its own band above the copy, with the mark centred.
         const desktop = window.innerWidth >= 1024;
-        camZ = desktop ? 13 : 11;
+        camera.position.z = desktop ? 13 : 11;
         baseX = desktop ? Math.min(3.6, 1.2 + camera.aspect * 1.3) : 0;
         mark.scale.setScalar(desktop ? 0.9 : 0.62);
         scrollFactor = desktop ? 1.2 : 0;
-        floorY = desktop ? -1.75 : -1.25;
-        // Desktop: the chart starts right of the headline and runs off the right edge, rising.
-        chart.position.set(desktop ? baseX + 4.6 : 0.3, 0, desktop ? -3.4 : -3.2);
-        chart.rotation.y = desktop ? -0.2 : -0.22;
-        chart.scale.setScalar(desktop ? 1.2 : 0.62);
         camera.updateProjectionMatrix();
       };
       const ro = new ResizeObserver(resize);
@@ -244,24 +179,17 @@ export function Hero3D({ className }: { className?: string }) {
         for (const l of lineData) l.mesh.position.x = l.base + Math.sin(t * l.speed + l.phase) * 0.6;
         lines.rotation.y = pointer.x * 0.05;
         dust.rotation.y = t * 0.01;
-        // Candles rise from the floor one after another, then the last one keeps ticking.
-        for (const c of candleData) { const k = Math.min(1, Math.max(0, (t - c.delay) / 0.9)); c.g.scale.y = Math.max(0.0001, 1 - Math.pow(1 - k, 4)); }
-        if (liveBody) { const hgt = (liveTop - liveBase) * (1 + Math.sin(t * 1.7) * 0.45 + Math.sin(t * 4.1) * 0.12) + 0.12; liveBody.scale.y = hgt; liveBody.position.y = liveBase + hgt / 2; }
-        ground.position.y = floorY - scroll * scrollFactor * 1.4;
-        ground.rotation.y = pointer.x * 0.05 + scroll * 0.25;
         rA.rotation.z = Math.sin(t * 0.25) * 0.08 + pointer.x * 0.06;
         rA.position.y = Math.sin(t * 0.5) * 0.25 - scroll * 0.8;
         rB.rotation.z = Math.cos(t * 0.22) * 0.08 - pointer.x * 0.06;
         rB.position.y = Math.cos(t * 0.45) * 0.25 - scroll * 0.6;
         ribbons.visible = window.innerWidth >= 1024;
-        const intro = 1 - Math.pow(1 - Math.min(1, t / 2.2), 3);
-        camera.position.x = pointer.x * 0.45 - (1 - intro) * 2.5;
-        camera.position.y = 0.2 - pointer.y * 0.3 + (1 - intro) * 2.2 + scroll * 1.2;
-        camera.position.z = camZ + (1 - intro) * 7;
+        camera.position.x = pointer.x * 0.35;
+        camera.position.y = 0.2 - pointer.y * 0.25;
         camera.lookAt(0, 0, 0);
         renderer.render(scene, camera);
       };
-      if (reduce) { mark.position.x = baseX; ground.position.y = floorY; camera.position.z = camZ; camera.lookAt(0, 0, 0); renderer.render(scene, camera); } else frame();
+      if (reduce) { mark.position.x = baseX; renderer.render(scene, camera); } else frame();
 
       cleanup = () => {
         cancelAnimationFrame(raf);
@@ -269,7 +197,7 @@ export function Hero3D({ className }: { className?: string }) {
         window.removeEventListener("ledgr:site-theme", applyTheme);
         ro.disconnect(); io.disconnect();
         scene.traverse((o) => { const m = o as import("three").Mesh; m.geometry?.dispose?.(); });
-        white.dispose(); graphite.dispose(); bull.dispose(); bear.dispose(); wickMat.dispose(); gridMat.dispose(); shadowMat.dispose(); ribbonMat.dispose(); lineMat.dispose(); dustMat.dispose(); pmrem.dispose();
+        white.dispose(); graphite.dispose(); ribbonMat.dispose(); lineMat.dispose(); dustMat.dispose(); pmrem.dispose();
         renderer.dispose();
         renderer.domElement.remove();
       };
