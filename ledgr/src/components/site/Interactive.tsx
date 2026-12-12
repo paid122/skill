@@ -14,8 +14,8 @@ export function SplitHeadline({ text, className }: { text: string; className?: s
   return (
     <h1 className={className} aria-label={text}>
       {text.split(" ").map((w, i) => (
-        <span key={i} aria-hidden className="inline-block overflow-hidden pb-[0.08em] align-bottom">
-          <span className="inline-block transition-[transform,opacity] duration-[900ms] ease-[cubic-bezier(.16,1,.3,1)]" style={{ transform: on ? "translateY(0)" : "translateY(105%)", opacity: on ? 1 : 0, transitionDelay: `${120 + i * 110}ms` }}>{w}&nbsp;</span>
+        <span key={i} aria-hidden className="inline-block overflow-hidden pb-[0.08em] align-bottom [perspective:900px]">
+          <span className="inline-block transition-[transform,opacity] duration-[900ms] ease-[cubic-bezier(.16,1,.3,1)]" style={{ transform: on ? "none" : "translateY(105%) rotateX(-80deg)", transformOrigin: "50% 100%", opacity: on ? 1 : 0, transitionDelay: `${120 + i * 110}ms` }}>{w}&nbsp;</span>
         </span>
       ))}
     </h1>
