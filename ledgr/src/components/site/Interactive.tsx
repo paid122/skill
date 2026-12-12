@@ -210,13 +210,15 @@ export function ScrollStory({ steps }: { steps: StoryStep[] }) {
       </div>
       <div className="hidden lg:block">
         <div className="sticky top-[14vh]">
-          <div className="site-shadow relative aspect-[16/10] overflow-hidden rounded-[24px] border border-ink/10 bg-paper-2 p-1.5">
+          <div className="[perspective:1800px]">
+          <div className="site-shadow relative aspect-[16/10] rounded-[24px] border border-ink/10 bg-paper-2 p-1.5 transition-transform duration-700 ease-[cubic-bezier(.16,1,.3,1)] [transform-style:preserve-3d]" style={{ transform: `rotateY(${-8 + active * 4}deg) rotateX(4deg)` }}>
             {steps.map((s, i) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img key={s.key} src={`/site/${s.shot}.png`} alt={i === active ? `Ledgr ${s.kicker} screen with simulated sample records` : ""} aria-hidden={i !== active}
                 className="absolute inset-1.5 h-[calc(100%-12px)] w-[calc(100%-12px)] rounded-[18px] object-cover object-top transition-[opacity,transform] duration-700 ease-[cubic-bezier(.16,1,.3,1)]"
-                style={{ opacity: i === active ? 1 : 0, transform: i === active ? "scale(1)" : "scale(1.03)" }} />
+                style={{ opacity: i === active ? 1 : 0, transform: i === active ? "translateZ(0) rotateY(0deg)" : i < active ? "translate3d(-12%,0,-260px) rotateY(28deg)" : "translate3d(12%,0,-260px) rotateY(-28deg)", backfaceVisibility: "hidden" }} />
             ))}
+          </div>
           </div>
           <div className="mt-5 flex justify-center gap-2" aria-hidden>
             {steps.map((s, i) => <span key={s.key} className={cx("h-1.5 rounded-full transition-all duration-500", i === active ? "w-8 bg-ink" : "w-1.5 bg-ink/20")} />)}

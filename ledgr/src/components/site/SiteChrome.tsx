@@ -157,6 +157,27 @@ export function Scroll3D({ children, className, tilt = 26 }: { children: ReactNo
   return <div ref={ref} className={cx("origin-[50%_100%] will-change-transform", className)}>{children}</div>;
 }
 
+/** Moves its content at a different speed from the page as it scrolls, for depth. */
+export function Parallax({ children, className, speed = 0.15 }: { children: ReactNode; className?: string; speed?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const r = el.getBoundingClientRect();
+      const off = r.top + r.height / 2 - window.innerHeight / 2;
+      el.style.transform = `translate3d(0, ${(-off * speed).toFixed(1)}px, 0)`;
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("scroll", onScroll); };
+  }, [speed]);
+  return <div ref={ref} className={cx("will-change-transform", className)}>{children}</div>;
+}
+
 export function SectionHeading({ kicker, title, sub, center }: { kicker?: string; title: ReactNode; sub?: ReactNode; center?: boolean }) {
   return (
     <div className={cx("max-w-2xl", center && "mx-auto text-center")}>

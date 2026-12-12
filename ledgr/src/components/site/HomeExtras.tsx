@@ -3,7 +3,7 @@ import { ArrowRight, ArrowUpRight, CalendarCheck, Download, EyeOff, Image as Ima
 import Link from "next/link";
 import { Magnetic } from "./Interactive";
 import { Mark } from "./Mark";
-import { Reveal, Scroll3D, SectionHeading, TiltCard } from "./SiteChrome";
+import { Parallax, Reveal, Scroll3D, SectionHeading, TiltCard } from "./SiteChrome";
 import { PLUS } from "@/lib/plus";
 
 const MX = "#3ee08a";
@@ -28,17 +28,17 @@ export function ProductShot() {
       </TiltCard>
       </Scroll3D>
       {/* floating chips */}
-      <div className="pointer-events-none absolute -left-4 top-[22%] hidden animate-[float-y_6s_ease-in-out_infinite] lg:block">
+      <div className="pointer-events-none absolute -left-4 top-[22%] hidden animate-[float-y_6s_ease-in-out_infinite] lg:block"><Parallax speed={0.22}>
         <div className="site-shadow rounded-2xl border border-ink/10 bg-paper px-4 py-3">
           <p className="text-[11.5px] text-ink/50">Net P&amp;L · sample</p>
           <p className="num mt-0.5 text-[22px] font-semibold" style={{ color: "#1f8a57" }}>+$2,685.85</p>
-        </div>
+        </div></Parallax>
       </div>
       <div className="pointer-events-none absolute -right-5 top-[58%] hidden animate-[float-y_7s_ease-in-out_infinite] [animation-delay:-2s] lg:block">
-        <div className="site-shadow flex items-center gap-3 rounded-2xl border border-ink/10 bg-paper px-4 py-3">
+        <Parallax speed={-0.12}><div className="site-shadow flex items-center gap-3 rounded-2xl border border-ink/10 bg-paper px-4 py-3">
           <span className="grid h-9 w-9 place-items-center rounded-xl" style={{ background: `${MX}26`, color: "#1f8a57" }}><Sparkles size={17} /></span>
           <div><p className="text-[13.5px] font-semibold">Review with MatrixX</p><p className="text-[11.5px] text-ink/50">Your AI trading coach</p></div>
-        </div>
+        </div></Parallax>
       </div>
       <p className="relative mt-4 text-center text-[12px] text-ink/40">The real dashboard, shown with simulated sample records</p>
     </div>

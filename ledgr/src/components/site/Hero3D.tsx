@@ -116,6 +116,27 @@ export function Hero3D({ className }: { className?: string }) {
       const dust = new THREE.Points(dustGeo, dustMat);
       scene.add(dust);
 
+      // --- Floating candlesticks: solid bodies and hairline wicks, drifting in depth ---
+      const candles = new THREE.Group();
+      const bull = new THREE.MeshPhysicalMaterial({ color: 0x0b0b0b, metalness: 0.7, roughness: 0.25, clearcoat: 1 });
+      const bear = new THREE.MeshPhysicalMaterial({ color: 0x0b0b0b, metalness: 0.2, roughness: 0.6, transparent: true, opacity: 0.35 });
+      const wickMat = new THREE.MeshBasicMaterial({ color: 0x0b0b0b, transparent: true, opacity: 0.6 });
+      const candleData: { g: import("three").Group; base: import("three").Vector3; phase: number; spin: number }[] = [];
+      const spots: [number, number, number][] = [[-5.6, 4.4, -3], [-3.9, -4.6, -1.5], [5.9, 3.1, -2.5], [6.6, -2.2, -4], [2.6, 3.9, -5], [-1.6, 4.3, -6], [4.2, -4.1, -1.8], [-7.6, -4.2, -5.5], [0.6, -4.6, -4.5]];
+      spots.forEach(([x, y, z], i) => {
+        const g = new THREE.Group();
+        const h = 0.6 + ((i * 37) % 10) / 10;
+        const up = i % 3 !== 1;
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(0.32, h, 0.32), up ? bull : bear));
+        const wick = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, h + 0.9, 6), wickMat);
+        g.add(wick);
+        g.position.set(x, y, z);
+        g.rotation.set(0.2, i, 0.15 * (i % 2 ? 1 : -1));
+        candles.add(g);
+        candleData.push({ g, base: g.position.clone(), phase: i * 1.7, spin: 0.15 + (i % 4) * 0.06 });
+      });
+      scene.add(candles);
+
       const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(4, 5, 6); scene.add(key);
       const rim = new THREE.DirectionalLight(0xffffff, 1.4); rim.position.set(-6, -2, -4); scene.add(rim);
 
@@ -125,6 +146,7 @@ export function Hero3D({ className }: { className?: string }) {
         white.color.set(dark ? 0xf2f2f2 : 0x0b0b0b); white.metalness = dark ? 0.2 : 0.85;
         ribbonMat.color.set(dark ? 0xe8e8e8 : 0x0b0b0b); ribbonMat.metalness = dark ? 0.25 : 0.85;
         graphite.color.set(dark ? 0x9a9a9a : 0x3a3a3a);
+        bull.color.set(dark ? 0xeeeeee : 0x0b0b0b); bear.color.set(dark ? 0xeeeeee : 0x0b0b0b); wickMat.color.set(dark ? 0xffffff : 0x0b0b0b);
         lineMat.color.set(dark ? 0xffffff : 0x000000); lineMat.opacity = dark ? 0.09 : 0.08;
         dustMat.color.set(dark ? 0xffffff : 0x000000); dustMat.opacity = dark ? 0.5 : 0.35;
         renderer.toneMappingExposure = dark ? 1.05 : 1.15;
@@ -179,6 +201,12 @@ export function Hero3D({ className }: { className?: string }) {
         for (const l of lineData) l.mesh.position.x = l.base + Math.sin(t * l.speed + l.phase) * 0.6;
         lines.rotation.y = pointer.x * 0.05;
         dust.rotation.y = t * 0.01;
+        for (const c of candleData) {
+          c.g.position.y = c.base.y + Math.sin(t * 0.5 + c.phase) * 0.3 - scroll * 1.5 * (1 + c.base.z / 8);
+          c.g.position.x = c.base.x * (window.innerWidth >= 1024 ? 1 : 0.6);
+          c.g.rotation.y = t * c.spin + c.phase;
+        }
+        candles.rotation.y = pointer.x * 0.12;
         rA.rotation.z = Math.sin(t * 0.25) * 0.08 + pointer.x * 0.06;
         rA.position.y = Math.sin(t * 0.5) * 0.25 - scroll * 0.8;
         rB.rotation.z = Math.cos(t * 0.22) * 0.08 - pointer.x * 0.06;
@@ -197,7 +225,7 @@ export function Hero3D({ className }: { className?: string }) {
         window.removeEventListener("ledgr:site-theme", applyTheme);
         ro.disconnect(); io.disconnect();
         scene.traverse((o) => { const m = o as import("three").Mesh; m.geometry?.dispose?.(); });
-        white.dispose(); graphite.dispose(); ribbonMat.dispose(); lineMat.dispose(); dustMat.dispose(); pmrem.dispose();
+        white.dispose(); graphite.dispose(); bull.dispose(); bear.dispose(); wickMat.dispose(); ribbonMat.dispose(); lineMat.dispose(); dustMat.dispose(); pmrem.dispose();
         renderer.dispose();
         renderer.domElement.remove();
       };
