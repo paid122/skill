@@ -38,7 +38,6 @@ export function HeroInsights() {
             <p className="mt-1.5 text-[22px] font-semibold tracking-tight">{best.key}</p>
             {row(`${fmtPct(best.stats.winRate, 0)} won over ${best.stats.closed} trades`, best.stats, "#1f8a57", [NotebookPen, LayoutDashboard, FileText])}
           </div>
-          <span aria-hidden className="absolute left-[38%] top-full hidden h-20 w-px bg-ink/15 sm:block"><span className="absolute -left-[4px] -top-[5px] h-[9px] w-[9px] rounded-full border border-ink/30 bg-paper" /></span>
         </Parallax>
         <Parallax speed={-0.05} className="sm:-ml-4 sm:mt-14">
           <div className={card + " sm:pl-14"}>
