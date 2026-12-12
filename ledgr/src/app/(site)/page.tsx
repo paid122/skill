@@ -6,11 +6,12 @@ import { Compare, HomePricing, Install } from "@/components/site/HomeSections";
 import { Mark } from "@/components/site/Mark";
 import { CtaLink } from "@/components/site/CtaLink";
 import { Faq } from "@/components/site/Faq";
+import { Explorer } from "@/components/site/Explorer";
 import { Hero3D } from "@/components/site/Hero3D";
 import { HeroInsights } from "@/components/site/HeroInsights";
-import { CommunityBand, MatrixxSection, PnlCardSection, ProductShot } from "@/components/site/HomeExtras";
+import { CommunityBand, MatrixxSection, PnlCardSection } from "@/components/site/HomeExtras";
 import { LiveCalculator, Magnetic, ScrollStory, SplitHeadline, Spotlight, type StoryStep } from "@/components/site/Interactive";
-import { Reveal, SectionHeading } from "@/components/site/SiteChrome";
+import { Reveal, Scroll3D, SectionHeading } from "@/components/site/SiteChrome";
 
 export const metadata: Metadata = {
   title: "Ledgr — Discipline over impulse",
@@ -58,7 +59,7 @@ export default function LandingPage() {
 
       {/* ------------------------------------------------- Insight cards */}
       <section aria-label="The LEDGR dashboard" className="relative z-10 overflow-x-clip px-5 pb-24 sm:px-8">
-        <Reveal><ProductShot /></Reveal>
+        <Reveal><div className="mx-auto max-w-[1180px]"><Scroll3D tilt={18}><Explorer /></Scroll3D><p className="mt-4 text-center text-[12px] text-ink/40">The real app, shown with simulated sample records. Pick a part.</p></div></Reveal>
       </section>
 
       {/* ------------------------------------------------------- Marquee */}
