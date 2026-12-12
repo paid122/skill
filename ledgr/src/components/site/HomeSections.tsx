@@ -102,7 +102,7 @@ export function Install() {
       <div className="relative grid items-end gap-12 lg:grid-cols-[1fr_1.15fr]">
         <div className="pb-16">
           <h2 className="text-[40px] font-semibold leading-[1.02] tracking-[-0.045em] sm:text-[60px]">Keep Ledgr one click away.</h2>
-          <p className="mt-5 max-w-md text-[16px] leading-relaxed text-paper/60">Install it like an app on your computer or phone — its own window and icon, opening straight to your journal. No app store, nothing to download first.</p>
+          <p className="mt-5 max-w-md text-[16px] leading-relaxed text-paper/60">Install it like an app on your computer or phone, its own window and icon, opening straight to your journal. No app store, nothing to download first.</p>
           <div className="mt-8"><InstallButton /></div>
           <ul className="mt-8 grid gap-2.5 text-[13.5px] text-paper/60">
             <li className="flex items-center gap-2.5"><Monitor size={15} /> Chrome or Edge: the install icon in the address bar</li>

@@ -80,7 +80,7 @@ export function Bento() {
           <div className="mt-5 flex flex-col gap-3">
             <p className="ml-auto max-w-[80%] rounded-2xl rounded-br-md bg-ink px-4 py-2.5 text-[14px] text-paper">What did my most recent lesson say?</p>
             <div className="max-w-[90%] rounded-2xl rounded-bl-md border border-ink/10 bg-paper-2 px-4 py-3 text-[14px] leading-relaxed text-ink/80">
-              {best ? <>On <span className="rounded border border-ink/25 px-1 font-mono text-[12px]">#{best.trade.number}</span> ({best.trade.symbol}, {best.trade.setup || "no setup"}) you wrote: “{best.trade.reflection.learned}” — and you rated the execution {best.trade.grade ?? "ungraded"}.</> : "Ask about any trade, week or habit."}
+              {best ? <>On <span className="rounded border border-ink/25 px-1 font-mono text-[12px]">#{best.trade.number}</span> ({best.trade.symbol}, {best.trade.setup || "no setup"}) you wrote: “{best.trade.reflection.learned}”, and you rated the execution {best.trade.grade ?? "ungraded"}.</> : "Ask about any trade, week or habit."}
             </div>
           </div>
           <p className="mt-5 text-[14px] leading-relaxed text-ink/60">Answers come from your own records and link to the trades they cite. No predictions, no advice.</p>

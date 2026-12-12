@@ -23,6 +23,25 @@ export function SplitHeadline({ text, className }: { text: string; className?: s
 }
 
 // ---------------------------------------------------------------------------
+// Hero depth: writes scroll progress (0 to 1) to --hp on the hero section, so its planes
+// (type, cards) can move at different rates. Does nothing for reduced motion.
+// ---------------------------------------------------------------------------
+export function HeroDepth() {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const hero = ref.current?.closest<HTMLElement>("[data-hero-depth]");
+    if (!hero || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0;
+    const update = () => { raf = 0; hero.style.setProperty("--hp", Math.min(1, Math.max(0, window.scrollY / (window.innerHeight * 0.7))).toFixed(4)); };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("scroll", onScroll); };
+  }, []);
+  return <span ref={ref} hidden />;
+}
+
+// ---------------------------------------------------------------------------
 // Soft spotlight that follows the cursor inside its parent
 // ---------------------------------------------------------------------------
 export function Spotlight() {
@@ -200,7 +219,7 @@ export function ScrollStory({ steps }: { steps: StoryStep[] }) {
       <div>
         {steps.map((s, i) => (
           <div key={s.key} ref={(el) => { refs.current[i] = el; }} data-i={i} className="flex min-h-[55vh] flex-col justify-center py-10 lg:min-h-[80vh]">
-            <p className={cx("font-mono text-[13px] transition-colors duration-500", active === i ? "text-ink" : "text-ink/30")}>{String(i + 1).padStart(2, "0")} — {s.kicker}</p>
+            <p className={cx("font-mono text-[13px] transition-colors duration-500", active === i ? "text-ink" : "text-ink/30")}>{String(i + 1).padStart(2, "0")} · {s.kicker}</p>
             <h3 className={cx("mt-4 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] transition-colors duration-500 sm:text-[42px]", active === i ? "text-ink" : "text-ink/25")}>{s.title}</h3>
             <p className={cx("mt-4 max-w-md text-[16px] leading-relaxed transition-colors duration-500", active === i ? "text-ink/65" : "text-ink/25")}>{s.body}</p>
             {/* eslint-disable-next-line @next/next/no-img-element */}

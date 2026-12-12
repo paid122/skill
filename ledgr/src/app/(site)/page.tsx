@@ -10,19 +10,19 @@ import { Explorer } from "@/components/site/Explorer";
 import { Hero3D } from "@/components/site/Hero3D";
 import { HeroInsights } from "@/components/site/HeroInsights";
 import { CommunityBand, MatrixxSection, PnlCardSection } from "@/components/site/HomeExtras";
-import { LiveCalculator, Magnetic, ScrollStory, SplitHeadline, Spotlight, type StoryStep } from "@/components/site/Interactive";
+import { HeroDepth, LiveCalculator, Magnetic, ScrollStory, SplitHeadline, Spotlight, type StoryStep } from "@/components/site/Interactive";
 import { Reveal, Scroll3D, SectionHeading } from "@/components/site/SiteChrome";
 
 export const metadata: Metadata = {
-  title: "Ledgr — Discipline over impulse",
+  title: "Ledgr: Discipline over impulse",
   description: "The free trading journal for disciplined traders: log trades, see your real numbers, and let MatrixX AI review your trades and your week.",
 };
 
 const STORY: StoryStep[] = [
   { key: "log", kicker: "Log", title: "Capture the trade before the feeling fades.", body: "Quick Log saves the essentials in seconds. Add executions, partial exits, fees and screenshots when the session ends.", shot: "journal" },
-  { key: "review", kicker: "Review", title: "See the whole picture, calmly.", body: "Your key numbers at a glance, a P&L curve, a calendar of every trading day and your LEDGR score — on one quiet screen.", shot: "dashboard" },
+  { key: "review", kicker: "Review", title: "See the whole picture, calmly.", body: "Your key numbers at a glance, a P&L curve, a calendar of every trading day and your LEDGR score, on one quiet screen.", shot: "dashboard" },
   { key: "understand", kicker: "Understand", title: "Patterns, only when they're real.", body: "Fourteen charts and fourteen pattern checks. When the sample is too small, Ledgr says so instead of inventing a story.", shot: "analytics" },
-  { key: "reflect", kicker: "Reflect", title: "Measure the process, not just the result.", body: "Emotions, documented mistakes and a discipline score you can read line by line — never calculated from profit.", shot: "psychology" },
+  { key: "reflect", kicker: "Reflect", title: "Measure the process, not just the result.", body: "Emotions, documented mistakes and a discipline score you can read line by line, never calculated from profit.", shot: "psychology" },
   { key: "share", kicker: "Share", title: "Show your work, on your terms.", body: "Recap cards and PDFs that hide amounts and account names unless you choose to include them.", shot: "reports" },
 ];
 
@@ -33,12 +33,14 @@ export default function LandingPage() {
   return (
     <>
       {/* ------------------------------------------------------------ Hero */}
-      <section className="relative isolate overflow-hidden">
+      <section data-hero-depth className="relative isolate overflow-hidden">
+        <HeroDepth />
         <div aria-hidden className="dot-grid dot-fade absolute inset-0 -z-20" />
         <Spotlight />
         <Hero3D className="absolute inset-x-0 top-0 -z-10 h-[230px] sm:h-[300px] lg:h-[100svh]" />
         <div aria-hidden className="absolute inset-0 -z-10 hidden bg-[radial-gradient(48%_46%_at_50%_52%,var(--paper),transparent_75%)] lg:block" />
         <div className="mx-auto w-full max-w-[1100px] px-5 pb-16 pt-[212px] text-center sm:px-8 sm:pt-[280px] lg:pb-24 lg:pt-[31vh]">
+          <div className="hero-type">
           <SplitHeadline text="Discipline over impulse." className="mx-auto text-[46px] font-semibold leading-[0.98] tracking-[-0.05em] sm:text-[76px] lg:text-[92px]" />
           <Reveal delay={450}>
             <p className="mx-auto mt-6 max-w-[38rem] text-[17px] leading-relaxed text-ink/65 sm:text-[20px]">A <span className="border-b-2 border-ink font-medium text-ink">free trading journal</span>. Log every trade, see why you win or lose, and let an AI coach read it back to you.</p>
@@ -52,7 +54,8 @@ export default function LandingPage() {
               {["Free forever", "No card", "No broker connection"].map((f) => <li key={f} className="flex items-center gap-1.5"><Check size={14} className="text-ink" />{f}</li>)}
             </ul>
           </Reveal>
-          <Reveal delay={750}><HeroInsights /></Reveal>
+          </div>
+          <div className="hero-cards relative z-10"><Reveal delay={750}><HeroInsights /></Reveal></div>
           <p className="mt-8 text-[12.5px] text-ink/40">For simulated and historical records. No trade execution, no financial advice.</p>
         </div>
       </section>
@@ -72,7 +75,7 @@ export default function LandingPage() {
       {/* ------------------------------------------------ Cinematic scene */}
       <ScrollScene
         lines={["Discipline is quiet.", "It shows up in the record.", "Write it down. Read it back. Do better."]}
-        after={<p className="text-[17px] leading-relaxed text-ink/60">Most trading mistakes repeat because nobody wrote them down. Ledgr keeps the honest record — every entry, every emotion, every lesson — so the next session starts wiser than the last.</p>}
+        after={<p className="text-[17px] leading-relaxed text-ink/60">Most trading mistakes repeat because nobody wrote them down. Ledgr keeps the honest record: every entry, every emotion, every lesson, so the next session starts wiser than the last.</p>}
       />
 
       {/* --------------------------------------------------- Scroll story */}
@@ -93,19 +96,19 @@ export default function LandingPage() {
 
       {/* ------------------------------------------------- Live calculator */}
       <section id="try" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 py-28 sm:px-8">
-        <Reveal><SectionHeading kicker="Try it — no account needed" title={<>Watch Ledgr do the <Mark>maths</Mark>.</>} sub="Change any number. This is the same calculation engine that runs inside the app, shown in the open." /></Reveal>
+        <Reveal><SectionHeading kicker="Try it, no account needed" title={<>Watch Ledgr do the <Mark>maths</Mark>.</>} sub="Change any number. This is the same calculation engine that runs inside the app, shown in the open." /></Reveal>
         <Reveal delay={120} className="mt-12"><LiveCalculator /></Reveal>
       </section>
 
       {/* --------------------------------------------------------- Bento */}
       <section className="mx-auto max-w-[1200px] px-5 pb-28 sm:px-8">
-        <Reveal><SectionHeading kicker="Inside the app" title={<>Built for the <Mark>review</Mark>, not the rush.</>} /></Reveal>
+        <Reveal><SectionHeading title={<>Built for the <Mark>review</Mark>, not the rush.</>} /></Reveal>
         <div className="mt-12"><Bento /></div>
       </section>
 
       {/* ----------------------------------------------------- Comparison */}
       <section className="mx-auto max-w-[1200px] px-5 pb-28 sm:px-8">
-        <Reveal><SectionHeading kicker="Honest comparison" title={<>Still journaling in a <Mark>spreadsheet</Mark>?</>} sub="What most traders use today, next to what Ledgr does for you." /></Reveal>
+        <Reveal><SectionHeading title={<>Still journaling in a <Mark>spreadsheet</Mark>?</>} sub="What most traders use today, next to what Ledgr does for you." /></Reveal>
         <Reveal delay={100} className="mt-12"><Compare /></Reveal>
       </section>
 
@@ -115,13 +118,13 @@ export default function LandingPage() {
         <Reveal className="mx-auto max-w-3xl text-center">
           <blockquote className="verse-text text-[30px] leading-snug text-ink sm:text-[44px]">Commit thy works unto the LORD, and thy thoughts shall be established.</blockquote>
           <p className="mt-7 text-[12px] font-semibold uppercase tracking-[0.2em] text-ink/50">Proverbs 16:3 · KJV</p>
-          <p className="mx-auto mt-8 max-w-lg text-[15px] leading-relaxed text-ink/55">Every page in Ledgr carries a verse chosen for the work it holds — honesty in the journal, wisdom in analytics, patience in psychology. Quietly, never preachy.</p>
+          <p className="mx-auto mt-8 max-w-lg text-[15px] leading-relaxed text-ink/55">Every page in Ledgr carries a verse chosen for the work it holds: honesty in the journal, wisdom in analytics, patience in psychology. Quietly, never preachy.</p>
         </Reveal>
       </section>
 
       {/* ------------------------------------------------------- Pricing */}
       <section id="pricing" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 py-28 sm:px-8">
-        <Reveal><SectionHeading kicker="Pricing" title={<>Free. <Mark>Actually</Mark> free.</>} sub="Journaling is free: no card, no trial clock. Add creator tools and MatrixX AI with LEDGR+ whenever you want." /></Reveal>
+        <Reveal><SectionHeading title={<>Free. <Mark>Actually</Mark> free.</>} sub="Journaling is free: no card, no trial clock. Add creator tools and MatrixX AI with LEDGR+ whenever you want." /></Reveal>
         <Reveal delay={100} className="mt-12"><HomePricing /></Reveal>
       </section>
 

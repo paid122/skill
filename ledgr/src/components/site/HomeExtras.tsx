@@ -63,7 +63,7 @@ export function MatrixxSection() {
           <Reveal>
             <p className="inline-flex items-center gap-2 rounded-full border border-paper/15 px-3 py-1 text-[12.5px] text-paper/70"><img src="/matrixx-logo.png" alt="" width={16} height={16} className="h-4 w-4 rounded" /> MatrixX AI</p>
             <h2 className="mt-6 text-[40px] font-semibold leading-[1.0] tracking-[-0.045em] sm:text-[60px]">Your AI trading coach. It read your journal.</h2>
-            <p className="mt-6 max-w-md text-[16.5px] leading-relaxed text-paper/60">MatrixX reviews your trades and your weeks from what you actually recorded — your fills, notes, emotions and your own rules.</p>
+            <p className="mt-6 max-w-md text-[16.5px] leading-relaxed text-paper/60">MatrixX reviews your trades and your weeks from what you actually recorded: your fills, notes, emotions and your own rules.</p>
           </Reveal>
           <ul className="mt-10 grid gap-5 sm:grid-cols-2">
             {AI_POINTS.map(([Icon, t, b], i) => (
@@ -90,7 +90,7 @@ export function MatrixxSection() {
             <p className="mt-1 text-[12.5px] text-paper/45">NQ #41 · Long · Opening range break</p>
             <div className="mt-6 flex flex-col gap-5 text-[14.5px] leading-relaxed text-paper/80">
               <div><p className="font-semibold text-paper">What went well</p><p className="mt-1 text-paper/65">You waited for the 15-minute range to break and close outside it, exactly as your strategy says. Your stop sat under the range low.</p></div>
-              <div><p className="font-semibold text-paper">What to improve</p><p className="mt-1 text-paper/65">You exited at 1.2R, before your 2R target. Your note says &ldquo;nervous after the pullback&rdquo; — the same reason as your last two early exits.</p></div>
+              <div><p className="font-semibold text-paper">What to improve</p><p className="mt-1 text-paper/65">You exited at 1.2R, before your 2R target. Your note says &ldquo;nervous after the pullback&rdquo;, the same reason as your last two early exits.</p></div>
               <div><p className="font-semibold text-paper">One lesson</p><p className="mt-1 text-paper/65">Let the plan finish the trade: set the target order the moment you enter.</p></div>
             </div>
             <div className="mt-6 flex items-center justify-between border-t border-paper/10 pt-4 text-[12px] text-paper/40">
@@ -116,7 +116,7 @@ export function PnlCardSection() {
         <p className="mt-3 text-center text-[12px] text-ink/40">A real P&amp;L card, made from a simulated sample trade</p>
       </Reveal>
       <div>
-        <Reveal><SectionHeading kicker="P&L cards" title={<>Share the trade. <Mark>Beautifully</Mark>.</>} sub="Turn any trade into a card worth posting — with the real price chart, not a drawing." /></Reveal>
+        <Reveal><SectionHeading kicker="P&L cards" title={<>Share the trade. <Mark>Beautifully</Mark>.</>} sub="Turn any trade into a card worth posting, with the real price chart, not a drawing." /></Reveal>
         <ul className="mt-9 flex flex-col gap-5">
           {([
             [LineChart, "Real price charts", "The market's actual price line, with your entry and exit pinned exactly where they happened."],
