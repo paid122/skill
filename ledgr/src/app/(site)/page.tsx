@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Sparkles } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import type { Metadata } from "next";
 import { Bento } from "@/components/site/Bento";
 import { ScrollScene } from "@/components/site/Cinematic";
@@ -7,6 +7,7 @@ import { Mark } from "@/components/site/Mark";
 import { CtaLink } from "@/components/site/CtaLink";
 import { Faq } from "@/components/site/Faq";
 import { Hero3D } from "@/components/site/Hero3D";
+import { HeroInsights } from "@/components/site/HeroInsights";
 import { CommunityBand, MatrixxSection, PnlCardSection, ProductShot } from "@/components/site/HomeExtras";
 import { LiveCalculator, Magnetic, ScrollStory, SplitHeadline, Spotlight, type StoryStep } from "@/components/site/Interactive";
 import { Reveal, SectionHeading } from "@/components/site/SiteChrome";
@@ -31,37 +32,32 @@ export default function LandingPage() {
   return (
     <>
       {/* ------------------------------------------------------------ Hero */}
-      <section className="relative isolate flex min-h-[100svh] flex-col overflow-hidden lg:flex-row lg:items-center">
+      <section className="relative isolate overflow-hidden">
         <div aria-hidden className="dot-grid dot-fade absolute inset-0 -z-20" />
         <Spotlight />
-        <Hero3D className="relative mt-16 h-[300px] w-full sm:h-[380px] lg:absolute lg:inset-0 lg:-z-10 lg:mt-0 lg:h-auto" />
-        <div aria-hidden className="absolute inset-0 -z-10 hidden bg-[radial-gradient(70%_60%_at_18%_45%,var(--paper),transparent_70%)] lg:block" />
-        <div className="mx-auto w-full max-w-[1200px] px-5 pb-20 pt-4 sm:px-8 lg:pt-32">
-          <Reveal>
-            <p className="mb-7 inline-flex items-center gap-2 rounded-full border border-ink/15 bg-paper/70 px-3 py-1 text-[12.5px] text-ink/70 backdrop-blur">
-              <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ink/40" /><span className="relative inline-flex h-2 w-2 rounded-full bg-ink" /></span>
-              Free journal · AI by MatrixX
-            </p>
+        <Hero3D className="absolute inset-x-0 top-0 -z-10 h-[230px] sm:h-[300px] lg:h-[100svh]" />
+        <div aria-hidden className="absolute inset-0 -z-10 hidden bg-[radial-gradient(48%_46%_at_50%_52%,var(--paper),transparent_75%)] lg:block" />
+        <div className="mx-auto w-full max-w-[1100px] px-5 pb-16 pt-[212px] text-center sm:px-8 sm:pt-[280px] lg:pb-24 lg:pt-[31vh]">
+          <SplitHeadline text="Discipline over impulse." className="mx-auto text-[46px] font-semibold leading-[0.98] tracking-[-0.05em] sm:text-[76px] lg:text-[92px]" />
+          <Reveal delay={450}>
+            <p className="mx-auto mt-6 max-w-[38rem] text-[17px] leading-relaxed text-ink/65 sm:text-[20px]">A <span className="border-b-2 border-ink font-medium text-ink">free trading journal</span>. Log every trade, see why you win or lose, and let an AI coach read it back to you.</p>
           </Reveal>
-          <SplitHeadline text="Discipline over impulse." className="max-w-[12ch] text-[54px] font-semibold leading-[0.95] tracking-[-0.05em] sm:text-[88px] lg:text-[112px]" />
-          <Reveal delay={500}>
-            <p className="mt-8 max-w-[34rem] text-[17px] leading-relaxed text-ink/65 sm:text-[19px]">Track every lesson. Measure every step. LEDGR is the free trading journal for the decisions, habits and discipline behind your results — with an AI coach that reads it.</p>
-          </Reveal>
-          <Reveal delay={650}>
-            <div className="mt-10 flex flex-wrap items-center gap-3">
+          <Reveal delay={600}>
+            <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
               <Magnetic><CtaLink className="group inline-flex h-[52px] items-center gap-2 rounded-full bg-ink px-7 text-[15px] font-medium text-paper shadow-[0_14px_30px_-12px_rgba(0,0,0,0.5)] transition-transform hover:scale-[1.03]">Start your journal <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" /></CtaLink></Magnetic>
-              <Magnetic><a href="#matrixx" className="inline-flex h-[52px] items-center gap-2 rounded-full border border-ink/20 bg-paper/70 px-7 text-[15px] text-ink/85 backdrop-blur transition-colors hover:border-ink/50 hover:text-ink"><Sparkles size={15} /> Meet MatrixX AI</a></Magnetic>
+              <Magnetic><a href="#showcase" className="inline-flex h-[52px] items-center gap-2 rounded-full border border-ink/20 bg-paper/70 px-7 text-[15px] text-ink/85 backdrop-blur transition-colors hover:border-ink/50 hover:text-ink">See it work</a></Magnetic>
             </div>
-            <p className="mt-7 text-[12.5px] text-ink/40">For simulated and historical records. No broker connection, no trade execution, no financial advice.</p>
+            <ul className="mx-auto mt-8 flex max-w-xl flex-wrap items-center justify-center gap-x-7 gap-y-2 text-[13.5px] text-ink/60">
+              {["Free forever", "No card", "No broker connection"].map((f) => <li key={f} className="flex items-center gap-1.5"><Check size={14} className="text-ink" />{f}</li>)}
+            </ul>
           </Reveal>
-        </div>
-        <div aria-hidden className="absolute bottom-6 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 text-[11px] text-ink/40 lg:flex [@media(max-height:940px)]:!hidden">
-          Scroll<span className="h-10 w-px overflow-hidden bg-ink/10"><span className="block h-4 w-px animate-[drift_2s_ease-in-out_infinite] bg-ink/60" /></span>
+          <Reveal delay={750}><HeroInsights /></Reveal>
+          <p className="mt-8 text-[12.5px] text-ink/40">For simulated and historical records. No trade execution, no financial advice.</p>
         </div>
       </section>
 
       {/* ------------------------------------------------- Insight cards */}
-      <section aria-label="The LEDGR dashboard" className="relative z-10 -mt-6 overflow-x-clip px-5 pb-24 sm:px-8 lg:-mt-16">
+      <section aria-label="The LEDGR dashboard" className="relative z-10 overflow-x-clip px-5 pb-24 sm:px-8">
         <Reveal><ProductShot /></Reveal>
       </section>
 
