@@ -211,12 +211,12 @@ export function ScrollStory({ steps }: { steps: StoryStep[] }) {
       <div className="hidden lg:block">
         <div className="sticky top-[14vh]">
           <div className="[perspective:1800px]">
-          <div className="site-shadow relative aspect-[16/10] rounded-[24px] border border-ink/10 bg-paper-2 p-1.5 transition-transform duration-700 ease-[cubic-bezier(.16,1,.3,1)] [transform-style:preserve-3d]" style={{ transform: `rotateY(${-8 + active * 4}deg) rotateX(4deg)` }}>
+          <div className="site-shadow relative aspect-[16/10] overflow-hidden rounded-[24px] border border-ink/10 bg-paper-2 p-1.5 transition-transform duration-700 ease-[cubic-bezier(.16,1,.3,1)]" style={{ transform: `rotateY(${-8 + active * 4}deg) rotateX(4deg)` }}>
             {steps.map((s, i) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img key={s.key} src={`/site/${s.shot}.png`} alt={i === active ? `Ledgr ${s.kicker} screen with simulated sample records` : ""} aria-hidden={i !== active}
                 className="absolute inset-1.5 h-[calc(100%-12px)] w-[calc(100%-12px)] rounded-[18px] object-cover object-top transition-[opacity,transform] duration-700 ease-[cubic-bezier(.16,1,.3,1)]"
-                style={{ opacity: i === active ? 1 : 0, transform: i === active ? "translateZ(0) rotateY(0deg)" : i < active ? "translate3d(-12%,0,-260px) rotateY(28deg)" : "translate3d(12%,0,-260px) rotateY(-28deg)", backfaceVisibility: "hidden" }} />
+                style={{ opacity: i === active ? 1 : 0, transform: i === active ? "perspective(1400px) translate3d(0,0,0) rotateY(0deg)" : i < active ? "perspective(1400px) translate3d(-12%,0,-260px) rotateY(28deg)" : "perspective(1400px) translate3d(12%,0,-260px) rotateY(-28deg)" }} />
             ))}
           </div>
           </div>
