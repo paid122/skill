@@ -74,6 +74,7 @@ export default function LandingPage() {
 
       {/* ------------------------------------------------ Cinematic scene */}
       <ScrollScene
+        photo="/site/lone-wolf.webp"
         lines={["Discipline is quiet.", "It shows up in the record.", "Write it down. Read it back. Do better."]}
         after={<p className="text-[17px] leading-relaxed text-ink/60">Most trading mistakes repeat because nobody wrote them down. Ledgr keeps the honest record — every entry, every emotion, every lesson — so the next session starts wiser than the last.</p>}
       />

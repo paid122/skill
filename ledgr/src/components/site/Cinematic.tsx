@@ -77,6 +77,24 @@ export function Landscape({ walker = true, className }: { walker?: boolean; clas
   );
 }
 
+/**
+ * Photographic backdrop for the pinned scene. As the page scrolls (--p goes 0 to 1) the frame
+ * drifts from the running pack to the lone wolf and pushes in slowly.
+ */
+export function PhotoScene({ src }: { src: string }) {
+  return (
+    <div aria-hidden className="absolute inset-0 overflow-hidden bg-[#1c222b]">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt="" className="scene-layer absolute inset-0 h-full w-full object-cover"
+        style={{ objectPosition: "calc(22% + var(--p, 0) * 62%) 50%", transform: "scale(calc(1.06 + var(--p, 0) * 0.1))", transformOrigin: "calc(40% + var(--p, 0) * 40%) 60%" }} />
+      <div className="mist absolute -left-1/4 top-[48%] h-[22%] w-[150%]" style={{ background: "radial-gradient(closest-side,rgba(190,200,215,.16),transparent)" }} />
+      {/* darken the sky a little so the white lines stay readable */}
+      <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/10 to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 h-[18%] bg-gradient-to-b from-transparent to-paper" />
+    </div>
+  );
+}
+
 const smooth = (x: number) => x * x * (3 - 2 * x); // smoothstep easing
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
@@ -85,7 +103,7 @@ const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
  * Scroll sets a target; an animation loop eases toward it (inertia), and styles are
  * written straight to the DOM — so wheel steps and trackpads both feel smooth.
  */
-export function ScrollScene({ lines, after }: { lines: ReactNode[]; after?: ReactNode }) {
+export function ScrollScene({ lines, after, photo }: { lines: ReactNode[]; after?: ReactNode; photo?: string }) {
   const ref = useRef<HTMLElement>(null);
   const lineRefs = useRef<(HTMLHeadingElement | null)[]>([]);
   const n = lines.length;
@@ -131,8 +149,8 @@ export function ScrollScene({ lines, after }: { lines: ReactNode[]; after?: Reac
     <>
       <section ref={ref} className="relative" style={{ height: `${(n + 1) * 100}vh` }}>
         <div className="sticky top-0 h-[100svh] overflow-hidden">
-          <Landscape />
-          <div className="absolute inset-0 grid place-items-center px-6">
+          {photo ? <PhotoScene src={photo} /> : <Landscape />}
+          <div className={cx("absolute inset-0 grid px-6", photo ? "place-items-start justify-items-center pt-[20vh]" : "place-items-center")}>
             {lines.map((line, i) => (
               <h2 key={i} ref={(h) => { lineRefs.current[i] = h; }} aria-hidden={i !== 0}
                 className="scene-text col-start-1 row-start-1 max-w-[16ch] text-center text-[44px] font-semibold leading-[1.02] tracking-[-0.045em] text-white will-change-transform sm:text-[72px] lg:text-[104px]"
