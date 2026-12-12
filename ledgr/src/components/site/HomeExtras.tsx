@@ -3,7 +3,7 @@ import { ArrowRight, ArrowUpRight, CalendarCheck, Download, EyeOff, Image as Ima
 import Link from "next/link";
 import { Magnetic } from "./Interactive";
 import { Mark } from "./Mark";
-import { Reveal, SectionHeading, TiltCard } from "./SiteChrome";
+import { Reveal, Scroll3D, SectionHeading, TiltCard } from "./SiteChrome";
 import { PLUS } from "@/lib/plus";
 
 const MX = "#3ee08a";
@@ -16,6 +16,7 @@ export function ProductShot() {
   return (
     <div className="relative mx-auto max-w-[1180px]">
       <div aria-hidden className="pointer-events-none absolute -inset-x-10 -top-10 bottom-0 rounded-[48px] opacity-[0.16] blur-[80px]" style={{ background: "radial-gradient(closest-side, currentColor, transparent)" }} />
+      <Scroll3D>
       <TiltCard className="relative rounded-[22px]" max={3}>
         <div className="overflow-hidden rounded-[22px] border border-ink/15 bg-[#0b0b0b] shadow-[0_40px_120px_-40px_rgba(0,0,0,0.55)]">
           <div className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
@@ -25,6 +26,7 @@ export function ProductShot() {
           <img src="/site/dashboard.png" alt="The LEDGR dashboard with simulated sample records" width={1440} height={900} className="block h-auto w-full" />
         </div>
       </TiltCard>
+      </Scroll3D>
       {/* floating chips */}
       <div className="pointer-events-none absolute -left-4 top-[22%] hidden animate-[float-y_6s_ease-in-out_infinite] lg:block">
         <div className="site-shadow rounded-2xl border border-ink/10 bg-paper px-4 py-3">
