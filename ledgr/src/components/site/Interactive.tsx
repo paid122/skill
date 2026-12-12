@@ -14,31 +14,12 @@ export function SplitHeadline({ text, className }: { text: string; className?: s
   return (
     <h1 className={className} aria-label={text}>
       {text.split(" ").map((w, i) => (
-        <span key={i} aria-hidden className="inline-block overflow-hidden pb-[0.08em] align-bottom [perspective:900px]">
-          <span className="inline-block transition-[transform,opacity] duration-[900ms] ease-[cubic-bezier(.16,1,.3,1)]" style={{ transform: on ? "none" : "translateY(105%) rotateX(-80deg)", transformOrigin: "50% 100%", opacity: on ? 1 : 0, transitionDelay: `${120 + i * 110}ms` }}>{w}&nbsp;</span>
+        <span key={i} aria-hidden className="inline-block overflow-hidden pb-[0.08em] align-bottom">
+          <span className="inline-block transition-[transform,opacity] duration-[900ms] ease-[cubic-bezier(.16,1,.3,1)]" style={{ transform: on ? "translateY(0)" : "translateY(105%)", opacity: on ? 1 : 0, transitionDelay: `${120 + i * 110}ms` }}>{w}&nbsp;</span>
         </span>
       ))}
     </h1>
   );
-}
-
-// ---------------------------------------------------------------------------
-// Hero depth: writes scroll progress (0 to 1) to --hp on the hero section, so its planes
-// (type, cards) can move at different rates. Does nothing for reduced motion.
-// ---------------------------------------------------------------------------
-export function HeroDepth() {
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const hero = ref.current?.closest<HTMLElement>("[data-hero-depth]");
-    if (!hero || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let raf = 0;
-    const update = () => { raf = 0; hero.style.setProperty("--hp", Math.min(1, Math.max(0, window.scrollY / (window.innerHeight * 0.7))).toFixed(4)); };
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("scroll", onScroll); };
-  }, []);
-  return <span ref={ref} hidden />;
 }
 
 // ---------------------------------------------------------------------------
@@ -219,7 +200,7 @@ export function ScrollStory({ steps }: { steps: StoryStep[] }) {
       <div>
         {steps.map((s, i) => (
           <div key={s.key} ref={(el) => { refs.current[i] = el; }} data-i={i} className="flex min-h-[55vh] flex-col justify-center py-10 lg:min-h-[80vh]">
-            <p className={cx("font-mono text-[13px] transition-colors duration-500", active === i ? "text-ink" : "text-ink/30")}>{String(i + 1).padStart(2, "0")} · {s.kicker}</p>
+            <p className={cx("font-mono text-[13px] transition-colors duration-500", active === i ? "text-ink" : "text-ink/30")}>{String(i + 1).padStart(2, "0")} — {s.kicker}</p>
             <h3 className={cx("mt-4 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] transition-colors duration-500 sm:text-[42px]", active === i ? "text-ink" : "text-ink/25")}>{s.title}</h3>
             <p className={cx("mt-4 max-w-md text-[16px] leading-relaxed transition-colors duration-500", active === i ? "text-ink/65" : "text-ink/25")}>{s.body}</p>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -229,15 +210,13 @@ export function ScrollStory({ steps }: { steps: StoryStep[] }) {
       </div>
       <div className="hidden lg:block">
         <div className="sticky top-[14vh]">
-          <div className="[perspective:1800px]">
-          <div className="site-shadow relative aspect-[16/10] overflow-hidden rounded-[24px] border border-ink/10 bg-paper-2 p-1.5 transition-transform duration-700 ease-[cubic-bezier(.16,1,.3,1)]" style={{ transform: `rotateY(${-8 + active * 4}deg) rotateX(4deg)` }}>
+          <div className="site-shadow relative aspect-[16/10] overflow-hidden rounded-[24px] border border-ink/10 bg-paper-2 p-1.5">
             {steps.map((s, i) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img key={s.key} src={`/site/${s.shot}.png`} alt={i === active ? `Ledgr ${s.kicker} screen with simulated sample records` : ""} aria-hidden={i !== active}
                 className="absolute inset-1.5 h-[calc(100%-12px)] w-[calc(100%-12px)] rounded-[18px] object-cover object-top transition-[opacity,transform] duration-700 ease-[cubic-bezier(.16,1,.3,1)]"
-                style={{ opacity: i === active ? 1 : 0, transform: i === active ? "perspective(1400px) translate3d(0,0,0) rotateY(0deg)" : i < active ? "perspective(1400px) translate3d(-12%,0,-260px) rotateY(28deg)" : "perspective(1400px) translate3d(12%,0,-260px) rotateY(-28deg)" }} />
+                style={{ opacity: i === active ? 1 : 0, transform: i === active ? "scale(1)" : "scale(1.03)" }} />
             ))}
-          </div>
           </div>
           <div className="mt-5 flex justify-center gap-2" aria-hidden>
             {steps.map((s, i) => <span key={s.key} className={cx("h-1.5 rounded-full transition-all duration-500", i === active ? "w-8 bg-ink" : "w-1.5 bg-ink/20")} />)}

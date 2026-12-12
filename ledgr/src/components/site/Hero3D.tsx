@@ -135,7 +135,7 @@ export function Hero3D({ className }: { className?: string }) {
 
       // --- Interaction ------------------------------------------------------
       const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
-      let baseX = 0, baseY = 0;
+      let baseX = 0;
       let scrollFactor = 1.2;
       const onMove = (e: PointerEvent) => { pointer.tx = (e.clientX / window.innerWidth - 0.5) * 2; pointer.ty = (e.clientY / window.innerHeight - 0.5) * 2; };
       window.addEventListener("pointermove", onMove, { passive: true });
@@ -149,11 +149,9 @@ export function Hero3D({ className }: { className?: string }) {
         // Desktop: the canvas fills the hero and the mark sits right of the headline.
         // Mobile: the canvas is its own band above the copy, with the mark centred.
         const desktop = window.innerWidth >= 1024;
-        // The mark is a small emblem centred above the headline on every screen size.
-        camera.position.z = 13;
-        baseX = 0;
-        baseY = desktop ? 2.55 : 0.1;
-        mark.scale.setScalar(desktop ? 0.3 : 0.62);
+        camera.position.z = desktop ? 13 : 11;
+        baseX = desktop ? Math.min(3.6, 1.2 + camera.aspect * 1.3) : 0;
+        mark.scale.setScalar(desktop ? 0.9 : 0.62);
         scrollFactor = desktop ? 1.2 : 0;
         camera.updateProjectionMatrix();
       };
@@ -176,7 +174,7 @@ export function Hero3D({ className }: { className?: string }) {
         const scroll = Math.min(1, window.scrollY / Math.max(1, el.clientHeight));
         mark.rotation.y = -0.42 + Math.sin(t * 0.35) * 0.18 + pointer.x * 0.35 + scroll * 0.9;
         mark.rotation.x = -0.12 + Math.cos(t * 0.3) * 0.06 + pointer.y * 0.18;
-        mark.position.y = baseY + Math.sin(t * 0.8) * 0.08 - scroll * scrollFactor;
+        mark.position.y = Math.sin(t * 0.8) * 0.08 - scroll * scrollFactor;
         mark.position.x = baseX;
         for (const l of lineData) l.mesh.position.x = l.base + Math.sin(t * l.speed + l.phase) * 0.6;
         lines.rotation.y = pointer.x * 0.05;
@@ -191,7 +189,7 @@ export function Hero3D({ className }: { className?: string }) {
         camera.lookAt(0, 0, 0);
         renderer.render(scene, camera);
       };
-      if (reduce) { mark.position.x = baseX; mark.position.y = baseY; renderer.render(scene, camera); } else frame();
+      if (reduce) { mark.position.x = baseX; renderer.render(scene, camera); } else frame();
 
       cleanup = () => {
         cancelAnimationFrame(raf);
