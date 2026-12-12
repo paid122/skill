@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, type ReactNode } from "react";
 import { cx } from "@/lib/util";
+import { Mountains3D } from "./Mountains3D";
 
 /** Deterministic ridge line: a few summed sine octaves, sharpened into peaks. */
 function ridgePath(seed: number, base: number, amp: number, w = 1600, h = 900, steps = 260) {
@@ -89,6 +90,7 @@ export function ScrollScene({ lines, after }: { lines: ReactNode[]; after?: Reac
   const ref = useRef<HTMLElement>(null);
   const lineRefs = useRef<(HTMLHeadingElement | null)[]>([]);
   const n = lines.length;
+  const progress = useRef(0);
 
   useEffect(() => {
     const el = ref.current;
@@ -102,6 +104,7 @@ export function ScrollScene({ lines, after }: { lines: ReactNode[]; after?: Reac
     };
     const paint = (p: number) => {
       el.style.setProperty("--p", p.toFixed(4));
+      progress.current = p;
       lineRefs.current.forEach((h, i) => {
         if (!h) return;
         const start = i / n, end = (i + 1) / n, mid = (start + end) / 2, half = (end - start) / 2;
@@ -131,7 +134,7 @@ export function ScrollScene({ lines, after }: { lines: ReactNode[]; after?: Reac
     <>
       <section ref={ref} className="relative" style={{ height: `${(n + 1) * 100}vh` }}>
         <div className="sticky top-0 h-[100svh] overflow-hidden">
-          <Landscape />
+          <Mountains3D progress={progress} />
           <div className="absolute inset-0 grid place-items-center px-6">
             {lines.map((line, i) => (
               <h2 key={i} ref={(h) => { lineRefs.current[i] = h; }} aria-hidden={i !== 0}
