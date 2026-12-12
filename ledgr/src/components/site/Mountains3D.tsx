@@ -21,7 +21,7 @@ export function Mountains3D({ progress }: { progress: RefObject<number> }) {
       try { THREE = await import("three"); } catch { setFailed(true); return; }
       if (disposed) return;
       let renderer: import("three").WebGLRenderer;
-      try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" }); }
+      try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" }); }
       catch { setFailed(true); return; }
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
@@ -44,7 +44,7 @@ export function Mountains3D({ progress }: { progress: RefObject<number> }) {
       };
       const ridged = (x: number, y: number) => {
         let amp = 0.5, f = 1, sum = 0, norm = 0;
-        for (let o = 0; o < 5; o++) { const n = 1 - Math.abs(2 * noise(x * f, y * f) - 1); sum += n * n * amp; norm += amp; amp *= 0.5; f *= 2.03; }
+        for (let o = 0; o < 6; o++) { const n = 1 - Math.abs(2 * noise(x * f, y * f) - 1); sum += n * n * amp; norm += amp; amp *= 0.5; f *= 2.03; }
         return sum / norm;
       };
       const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -52,9 +52,9 @@ export function Mountains3D({ progress }: { progress: RefObject<number> }) {
       const heightAt = (x: number, z: number) => {
         const d = Math.abs(x + meander(z));
         const walls = smooth(5, 52, d);
-        return ridged(x * 0.017 + 3.1, z * 0.017 + 7.7) ** 1.35 * 46 * walls + noise(x * 0.25, z * 0.25) * 0.35 + walls * 2;
+        return ridged(x * 0.015 + 3.1, z * 0.015 + 7.7) ** 1.55 * 62 * walls + noise(x * 0.25, z * 0.25) * 0.35 + walls * 2;
       };
-      const geo = new THREE.PlaneGeometry(320, 420, 220, 280);
+      const geo = new THREE.PlaneGeometry(340, 440, 300, 380);
       geo.rotateX(-Math.PI / 2);
       geo.translate(0, 0, -170);
       const pos = geo.attributes.position as import("three").BufferAttribute;
@@ -62,14 +62,49 @@ export function Mountains3D({ progress }: { progress: RefObject<number> }) {
       geo.computeVertexNormals();
       const nrm = geo.attributes.normal as import("three").BufferAttribute;
       const rockiness = new Float32Array(pos.count);
-      for (let i = 0; i < pos.count; i++) rockiness[i] = smooth(0.9, 0.62, nrm.getY(i)); // steep faces show rock
+      for (let i = 0; i < pos.count; i++) rockiness[i] = smooth(0.88, 0.66, nrm.getY(i)) * (0.75 + 0.25 * hash(i, 7)); // steep faces show rock
       const colors = new Float32Array(pos.count * 3);
       geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
       const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
       scene.add(new THREE.Mesh(geo, terrainMat));
 
-      const hemi = new THREE.HemisphereLight(0xffffff, 0x8a93a0, 1.15); scene.add(hemi);
-      const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-60, 50, -90); scene.add(sun);
+      const hemi = new THREE.HemisphereLight(0xffffff, 0x6f7885, 0.8); scene.add(hemi);
+      const sun = new THREE.DirectionalLight(0xffffff, 2.3); sun.position.set(-80, 38, -60); scene.add(sun); // low side light picks out the ridges
+
+      // --- Pines on the lower slopes, for scale -------------------------------------------
+      const treeMat = new THREE.MeshStandardMaterial({ color: 0x1b1f25, roughness: 1 });
+      const TREES = 700;
+      const trees = new THREE.InstancedMesh(new THREE.ConeGeometry(0.5, 3.2, 7), treeMat, TREES);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), tp = new THREE.Vector3();
+      let placed = 0;
+      for (let k = 0; placed < TREES && k < 14000; k++) {
+        const tz = 30 - hash(k, 1) * 300, side = hash(k, 2) > 0.5 ? 1 : -1;
+        const tx = -meander(tz) + side * (17 + hash(k, 3) ** 1.4 * 38);
+        const ty = heightAt(tx, tz);
+        if (ty > 19 || Math.abs(heightAt(tx + 1.5, tz) - ty) > 1.6) continue; // not on cliffs or high snow
+        const h = 0.45 + hash(k, 4) * 0.65;
+        sc.set(h * (0.8 + hash(k, 5) * 0.4), h, h * (0.8 + hash(k, 6) * 0.4)); tp.set(tx, ty + 1.6 * h, tz);
+        trees.setMatrixAt(placed++, m4.compose(tp, q, sc));
+      }
+      trees.count = placed;
+      scene.add(trees);
+
+      // --- Drifting mist banks between the ridges -------------------------------------------
+      const disc = (inner: string, outer: string) => {
+        const c = document.createElement("canvas"); c.width = c.height = 128;
+        const g = c.getContext("2d")!; const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+        grd.addColorStop(0, inner); grd.addColorStop(1, outer); g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+        return new THREE.CanvasTexture(c);
+      };
+      const mistTex = disc("rgba(255,255,255,0.9)", "rgba(255,255,255,0)");
+      const mistMat = new THREE.MeshBasicMaterial({ map: mistTex, transparent: true, opacity: 0.5, depthWrite: false, color: 0xdfe4ea });
+      const mists: { m: import("three").Mesh; x: number; speed: number }[] = [];
+      for (let i = 0; i < 9; i++) {
+        const mz = -8 - i * 26, mx = -meander(mz) + (hash(i, 11) - 0.5) * 50;
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(90 + hash(i, 12) * 60, 12 + hash(i, 13) * 8), mistMat);
+        m.position.set(mx, 5 + hash(i, 14) * 7, mz);
+        scene.add(m); mists.push({ m, x: mx, speed: 0.4 + hash(i, 15) * 0.6 });
+      }
 
       // --- Snow ------------------------------------------------------------------------
       const FLAKES = 1400, BOX = 60;
@@ -77,7 +112,8 @@ export function Mountains3D({ progress }: { progress: RefObject<number> }) {
       for (let i = 0; i < FLAKES; i++) { flakes[i * 3] = (Math.random() - 0.5) * BOX; flakes[i * 3 + 1] = Math.random() * 26; flakes[i * 3 + 2] = (Math.random() - 0.5) * BOX; }
       const snowGeo = new THREE.BufferGeometry();
       snowGeo.setAttribute("position", new THREE.BufferAttribute(flakes, 3));
-      const snowMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.11, transparent: true, opacity: 0.85, depthWrite: false });
+      const flakeTex = disc("rgba(255,255,255,1)", "rgba(255,255,255,0)");
+      const snowMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.22, map: flakeTex, transparent: true, opacity: 0.9, depthWrite: false });
       const snow = new THREE.Points(snowGeo, snowMat);
       scene.add(snow);
 
@@ -86,19 +122,24 @@ export function Mountains3D({ progress }: { progress: RefObject<number> }) {
       const walker = new THREE.Group();
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.24, 1.15, 10), walkerMat); body.position.y = 0.58; // long coat
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), walkerMat); head.position.y = 1.28;
-      walker.add(body, head);
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.3, 0.14), walkerMat); pack.position.set(0, 0.86, 0.13);
+      walker.add(body, head, pack);
       scene.add(walker);
 
       // --- Theme ---------------------------------------------------------------------------
       const snowCol = new THREE.Color(), rockCol = new THREE.Color(), tmp = new THREE.Color();
       const applyTheme = () => {
         const dark = document.documentElement.dataset.siteTheme === "dark";
-        const sky = dark ? 0x0c0e11 : 0xc4cad3;
-        fog.color.set(sky); renderer.setClearColor(sky);
-        snowCol.set(dark ? 0x4a515b : 0xffffff); rockCol.set(dark ? 0x07080a : 0x4b535e);
+        const sky = dark ? 0x0d1014 : 0xc9cfd8;
+        fog.color.set(sky); renderer.setClearColor(sky, 0);
+        el.style.background = dark
+          ? "radial-gradient(60% 46% at 50% 56%, #2a313b, transparent 70%), linear-gradient(180deg, #050607 0%, #0d1014 58%)"
+          : "radial-gradient(60% 46% at 50% 56%, #f4f6f9, transparent 70%), linear-gradient(180deg, #9da6b3 0%, #c9cfd8 58%)";
+        treeMat.color.set(dark ? 0x040506 : 0x1b1f25); mistMat.color.set(dark ? 0x3a424d : 0xe6eaef); mistMat.opacity = dark ? 0.35 : 0.5;
+        snowCol.set(dark ? 0x586170 : 0xffffff); rockCol.set(dark ? 0x06070a : 0x39414c);
         for (let i = 0; i < pos.count; i++) { tmp.copy(snowCol).lerp(rockCol, rockiness[i]); colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b; }
         (geo.attributes.color as import("three").BufferAttribute).needsUpdate = true;
-        hemi.intensity = dark ? 0.75 : 1.15; sun.intensity = dark ? 1.1 : 1.6;
+        hemi.intensity = dark ? 0.5 : 0.8; sun.intensity = dark ? 1.5 : 2.3;
         walkerMat.color.set(dark ? 0xd9dde3 : 0x15181d);
         snowMat.opacity = dark ? 0.55 : 0.85;
         if (reduce) draw(0);
@@ -121,7 +162,8 @@ export function Mountains3D({ progress }: { progress: RefObject<number> }) {
         const x = -meander(z);
         camera.position.set(x, heightAt(x, z) + 2.6 + Math.sin(t * 0.9) * 0.05, z);
         const zl = z - 40;
-        camera.lookAt(-meander(zl), 8.5, zl);
+        camera.lookAt(-meander(zl) + Math.sin(t * 0.12) * 1.5, 9.5, zl);
+        for (const k of mists) k.m.position.x = k.x + Math.sin(t * 0.05 * k.speed + k.x) * 14;
         const wz = z - 24, wx = -meander(wz);
         walker.position.set(wx, heightAt(wx, wz) + Math.abs(Math.sin(t * 3.2)) * 0.05, wz);
         // snow falls and drifts, wrapping around the camera
@@ -149,7 +191,7 @@ export function Mountains3D({ progress }: { progress: RefObject<number> }) {
         window.removeEventListener("ledgr:site-theme", applyTheme);
         ro.disconnect(); io.disconnect();
         scene.traverse((o) => { const m = o as import("three").Mesh; m.geometry?.dispose?.(); });
-        terrainMat.dispose(); snowMat.dispose(); walkerMat.dispose();
+        terrainMat.dispose(); snowMat.dispose(); walkerMat.dispose(); treeMat.dispose(); mistMat.dispose(); mistTex.dispose(); flakeTex.dispose();
         renderer.dispose(); renderer.domElement.remove();
       };
     })();
@@ -160,6 +202,8 @@ export function Mountains3D({ progress }: { progress: RefObject<number> }) {
   return (
     <div aria-hidden className="absolute inset-0 overflow-hidden">
       <div ref={host} className="absolute inset-0" />
+      {/* vignette, so the white lines hold against the snow */}
+      <div className="absolute inset-0" style={{ background: "radial-gradient(75% 60% at 50% 48%, rgba(10,14,20,.22), transparent 70%), radial-gradient(120% 90% at 50% 50%, transparent 55%, rgba(10,14,20,.28))" }} />
       {/* soft bottom fade into the page */}
       <div className="absolute inset-x-0 bottom-0 h-[18%] bg-gradient-to-b from-transparent to-paper" />
     </div>
