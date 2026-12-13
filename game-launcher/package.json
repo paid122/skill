@@ -1,0 +1,42 @@
+{
+  "name": "greenlight-launcher",
+  "productName": "Greenlight Launcher",
+  "version": "0.1.0",
+  "description": "A simple, friendly launcher for a console emulator build: first-time setup, one-click play, status, overlay, screenshots and plain-language troubleshooting.",
+  "main": "src/main.js",
+  "license": "MIT",
+  "author": "Greenlight Launcher contributors",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist:win": "electron-builder --win",
+    "dist:linux": "electron-builder --linux"
+  },
+  "build": {
+    "appId": "app.greenlight.launcher",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Game"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}
