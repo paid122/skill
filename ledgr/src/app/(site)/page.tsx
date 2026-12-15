@@ -81,7 +81,7 @@ export default function LandingPage() {
         <Reveal className="relative mx-auto max-w-[1200px] overflow-hidden rounded-[36px] bg-black px-8 pb-24 pt-[38%] text-center text-white sm:px-16 sm:pt-[25%]">
           {/* the film ends where it began: the journal, closed */}
           <img aria-hidden alt="" src="/site/fly/f000.webp" loading="lazy" className="absolute inset-x-0 top-0 w-full scale-[1.9] object-contain [mask-image:linear-gradient(to_bottom,black_60%,transparent_100%)] sm:top-[-20%] sm:scale-100" />
-          <h2 className={`${display.className} relative mx-auto max-w-3xl text-[44px] font-black leading-[0.98] sm:text-[76px]`}>Start keeping an honest record.</h2>
+          <h2 className={`${display.className} lux relative mx-auto max-w-3xl text-[44px] font-black leading-[0.98] sm:text-[76px]`}>Start keeping an honest record.</h2>
           <p className="relative mx-auto mt-5 max-w-md text-[16px] text-white/60">Free journal. MatrixX AI when you want it. Ready in under a minute.</p>
           <Magnetic><CtaLink className="relative mt-10 inline-flex h-[52px] items-center gap-2 rounded-full bg-white px-8 text-[15px] font-medium text-black transition-transform hover:scale-[1.03]">Start your journal <ArrowRight size={16} /></CtaLink></Magnetic>
           <ul className="relative mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-[13.5px] text-white/60">

@@ -448,3 +448,6 @@ select.input {
 .hero-q1 { animation: hero-q 0.7s ease-out 0.15s both; }
 .hero-q2 { animation: hero-q 0.8s ease-out 0.95s both; }
 @media (prefers-reduced-motion: reduce) { .hero-rise, .hero-ignite, .hero-late { animation: none; } .hero-veil { display: none; } }
+
+/* Champagne lettering for headlines on black. */
+.lux { background: linear-gradient(180deg, #fdf6e3 0%, #ecd9a8 42%, #c39a55 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
