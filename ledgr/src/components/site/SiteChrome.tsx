@@ -7,6 +7,7 @@ import { useSession } from "@/lib/supabase";
 import { cx } from "@/lib/util";
 import { LogoMark, Wordmark } from "../Logo";
 import { SiteThemeToggle } from "./SiteThemeToggle";
+import { display } from "./displayFont";
 import { smoothScrollToTop } from "@/lib/smoothScroll";
 
 const LINKS = [
@@ -145,9 +146,9 @@ export function TiltCard({ children, className, max = 7 }: { children: ReactNode
 
 export function SectionHeading({ kicker, title, sub, center }: { kicker?: string; title: ReactNode; sub?: ReactNode; center?: boolean }) {
   return (
-    <div className={cx("max-w-2xl", center && "mx-auto text-center")}>
+    <div className={cx("max-w-3xl", center && "mx-auto text-center")}>
       {kicker && <p className="mb-3 text-[13px] text-ink/50">{kicker}</p>}
-      <h2 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.03em] text-ink sm:text-[44px]">{title}</h2>
+      <h2 className={cx(display.className, "text-[38px] font-black leading-[1] tracking-[0] text-ink sm:text-[58px]")}>{title}</h2>
       {sub && <p className="mt-4 text-[16px] leading-relaxed text-ink/60">{sub}</p>}
     </div>
   );

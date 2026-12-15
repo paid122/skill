@@ -7,6 +7,7 @@ import { Mark } from "@/components/site/Mark";
 import { CtaLink } from "@/components/site/CtaLink";
 import { Faq } from "@/components/site/Faq";
 import { FlyThrough } from "@/components/site/FlyThrough";
+import { display } from "@/components/site/displayFont";
 import { CommunityBand, MatrixxSection, PnlCardSection } from "@/components/site/HomeExtras";
 import { LiveCalculator, Magnetic, ScrollStory, type StoryStep } from "@/components/site/Interactive";
 import { Reveal, SectionHeading } from "@/components/site/SiteChrome";
@@ -115,13 +116,14 @@ export default function LandingPage() {
 
       {/* ----------------------------------------------------------- CTA */}
       <section className="px-5 pb-10 sm:px-8">
-        <Reveal className="relative mx-auto max-w-[1200px] overflow-hidden rounded-[36px] bg-ink px-8 py-24 text-center text-paper sm:px-16">
-          <div aria-hidden className="absolute inset-0 opacity-[0.08]" style={{ backgroundImage: "repeating-linear-gradient(to bottom, transparent 0 31px, var(--paper) 31px 32px)" }} />
-          <h2 className="relative mx-auto max-w-2xl text-[40px] font-semibold leading-[1.02] tracking-[-0.04em] sm:text-[64px]">Start keeping an honest record.</h2>
-          <p className="relative mx-auto mt-5 max-w-md text-[16px] text-paper/60">Free journal. MatrixX AI when you want it. Ready in under a minute.</p>
-          <Magnetic><CtaLink className="relative mt-10 inline-flex h-[52px] items-center gap-2 rounded-full bg-paper px-8 text-[15px] font-medium text-ink transition-transform hover:scale-[1.03]">Start your journal <ArrowRight size={16} /></CtaLink></Magnetic>
-          <ul className="relative mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-[13.5px] text-paper/60">
-            {["No card to start", "Works in your browser", "Imports your Tradovate CSV"].map((x) => <li key={x} className="flex items-center gap-2"><Check size={15} className="text-paper" />{x}</li>)}
+        <Reveal className="relative mx-auto max-w-[1200px] overflow-hidden rounded-[36px] bg-black px-8 pb-24 pt-[38%] text-center text-white sm:px-16 sm:pt-[25%]">
+          {/* the film ends where it began: the journal, closed */}
+          <img aria-hidden alt="" src="/site/fly/f000.webp" loading="lazy" className="absolute inset-x-0 top-0 w-full scale-[1.9] object-contain [mask-image:linear-gradient(to_bottom,black_60%,transparent_100%)] sm:top-[-20%] sm:scale-100" />
+          <h2 className={`${display.className} relative mx-auto max-w-3xl text-[44px] font-black leading-[0.98] sm:text-[76px]`}>Start keeping an honest record.</h2>
+          <p className="relative mx-auto mt-5 max-w-md text-[16px] text-white/60">Free journal. MatrixX AI when you want it. Ready in under a minute.</p>
+          <Magnetic><CtaLink className="relative mt-10 inline-flex h-[52px] items-center gap-2 rounded-full bg-white px-8 text-[15px] font-medium text-black transition-transform hover:scale-[1.03]">Start your journal <ArrowRight size={16} /></CtaLink></Magnetic>
+          <ul className="relative mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-[13.5px] text-white/60">
+            {["No card to start", "Works in your browser", "Imports your Tradovate CSV"].map((x) => <li key={x} className="flex items-center gap-2"><Check size={15} className="text-white" />{x}</li>)}
           </ul>
         </Reveal>
       </section>
