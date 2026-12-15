@@ -86,12 +86,12 @@ const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
  * Scroll sets a target; an animation loop eases toward it (inertia), and styles are
  * written straight to the DOM — so wheel steps and trackpads both feel smooth.
  */
-/** The night snowfield photo; the camera pushes slowly toward the peak as --p goes 0 to 1. */
+/** The night snowfield photo; the camera pushes slowly toward the glowing line as --p goes 0 to 1. */
 function NightScene({ src }: { src: string }) {
   return (
     <div aria-hidden className="absolute inset-0 overflow-hidden bg-[#07080b]">
-      <img src={src} alt="" className="scene-layer h-full w-full origin-[55%_34%] object-cover object-[50%_45%]" style={{ transform: "scale(calc(1.04 + var(--p, 0) * 0.34))" }} />
-      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(4,5,8,0.5)_0%,rgba(4,5,8,0.1)_30%,rgba(4,5,8,0.1)_60%,rgba(4,5,8,0.55)_100%)]" />
+      <img src={src} alt="" className="scene-layer h-full w-full origin-[46%_58%] object-cover object-[52%_50%] sm:object-center" style={{ transform: "scale(calc(1.02 + var(--p, 0) * 0.16))" }} />
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(4,5,8,0.35)_0%,rgba(4,5,8,0)_30%,rgba(4,5,8,0)_70%,rgba(4,5,8,0.3)_100%)]" />
       <div className="absolute inset-x-0 bottom-0 h-[22%] bg-gradient-to-b from-transparent to-paper" />
     </div>
   );
@@ -144,10 +144,10 @@ export function ScrollScene({ lines, after, photo }: { lines: ReactNode[]; after
       <section ref={ref} className="relative" style={{ height: `${(n + 1) * 100}vh` }}>
         <div className="sticky top-0 h-[100svh] overflow-hidden">
           {photo ? <NightScene src={photo} /> : <Landscape />}
-          <div className="absolute inset-0 grid place-items-center px-6">
+          <div className={photo ? "absolute inset-0 grid items-start justify-items-center px-6 pt-[13svh] sm:items-center sm:justify-items-start sm:px-[6vw] sm:pt-0" : "absolute inset-0 grid place-items-center px-6"}>
             {lines.map((line, i) => (
               <h2 key={i} ref={(h) => { lineRefs.current[i] = h; }} aria-hidden={i !== 0}
-                className={photo ? `scene-text ${display.className} col-start-1 row-start-1 max-w-[15ch] text-center text-[7.6vw] font-medium uppercase leading-[1.04] tracking-[-0.045em] text-white will-change-transform sm:text-[4.4vw]` : "scene-text col-start-1 row-start-1 max-w-[16ch] text-center text-[44px] font-semibold leading-[1.02] tracking-[-0.045em] text-white will-change-transform sm:text-[72px] lg:text-[104px]"}
+                className={photo ? `scene-text ${display.className} col-start-1 row-start-1 max-w-[14ch] text-balance text-center text-[7.4vw] font-medium uppercase leading-[1.06] tracking-[-0.045em] text-white will-change-transform sm:max-w-[38vw] sm:origin-left sm:text-left sm:text-[3.3vw]` : "scene-text col-start-1 row-start-1 max-w-[16ch] text-center text-[44px] font-semibold leading-[1.02] tracking-[-0.045em] text-white will-change-transform sm:text-[72px] lg:text-[104px]"}
                 style={{ opacity: i === 0 ? 1 : 0 }}>
                 {line}
               </h2>
