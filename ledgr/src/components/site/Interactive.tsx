@@ -1,4 +1,5 @@
 "use client";
+import { display } from "@/components/site/displayFont";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { tradeMetrics } from "@/lib/calc";
 import { blankTrade } from "@/lib/defaults";
@@ -197,14 +198,15 @@ export function ScrollStory({ steps }: { steps: StoryStep[] }) {
   }, []);
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16">
-      <div>
+      {/* on a phone the five steps sit side by side and swipe; on a wide screen they stack and scroll */}
+      <div className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 [scrollbar-width:none] lg:mx-0 lg:block lg:overflow-visible lg:p-0">
         {steps.map((s, i) => (
-          <div key={s.key} ref={(el) => { refs.current[i] = el; }} data-i={i} className="flex min-h-[55vh] flex-col justify-center py-10 lg:min-h-[80vh]">
-            <p className={cx("font-mono text-[13px] transition-colors duration-500", active === i ? "text-ink" : "text-ink/30")}>{String(i + 1).padStart(2, "0")} — {s.kicker}</p>
-            <h3 className={cx("mt-4 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] transition-colors duration-500 sm:text-[42px]", active === i ? "text-ink" : "text-ink/25")}>{s.title}</h3>
-            <p className={cx("mt-4 max-w-md text-[16px] leading-relaxed transition-colors duration-500", active === i ? "text-ink/65" : "text-ink/25")}>{s.body}</p>
+          <div key={s.key} ref={(el) => { refs.current[i] = el; }} data-i={i} className="flex w-[84vw] max-w-[420px] shrink-0 snap-center flex-col py-4 lg:min-h-[80vh] lg:w-auto lg:max-w-none lg:justify-center lg:py-10">
+            <p className={cx("font-mono text-[13px] transition-colors duration-500", active === i ? "text-ink" : "text-ink lg:text-ink/30")}>{String(i + 1).padStart(2, "0")} — {s.kicker}</p>
+            <h3 className={cx(display.className, "mt-4 text-[30px] font-black leading-[1.05] tracking-[0] transition-colors duration-500 sm:text-[46px]", active === i ? "text-ink" : "text-ink lg:text-ink/25")}>{s.title}</h3>
+            <p className={cx("mt-4 max-w-md text-[16px] leading-relaxed transition-colors duration-500", active === i ? "text-ink/65" : "text-ink/65 lg:text-ink/25")}>{s.body}</p>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/site/${s.shot}.png`} alt="" className="site-shadow mt-8 w-full rounded-2xl border border-ink/10 lg:hidden" />
+            <img src={`/site/${s.shot}.png`} alt="" className="site-shadow mt-6 w-full rounded-2xl border border-ink/10 lg:hidden" />
           </div>
         ))}
       </div>
