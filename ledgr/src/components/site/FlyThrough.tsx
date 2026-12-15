@@ -19,6 +19,8 @@ const NOTES = [
 ] as const;
 const BAR = 37; // height of the window's title bar, px
 const STEPS = ["Closed", "Open", "On the record"];
+/** Parts of the dashboard screenshot that lift off it once it stands: x, y, width, height in the 1440x900 picture, then the lift in px. */
+const POP = [[82, 331, 203, 102, 30], [294, 331, 203, 102, 40], [506, 331, 203, 102, 50], [718, 331, 203, 102, 40], [930, 331, 203, 102, 30], [82, 451, 400, 264, 66]] as const;
 
 /** A line of the headline whose letters rise into place one after another on load. */
 function Rise({ text, from = 0 }: { text: string; from?: number }) {
@@ -47,6 +49,10 @@ export function FlyThrough() {
   const page = useRef<HTMLDivElement>(null);
   const shot = useRef<HTMLDivElement>(null);
   const tilt = useRef<HTMLDivElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  const film = useRef<HTMLDivElement>(null);
+  const sheen = useRef<HTMLDivElement>(null);
+  const dust = useRef<HTMLCanvasElement>(null);
   const t1 = useRef<HTMLParagraphElement>(null);
   const note = useRef<HTMLParagraphElement>(null);
   const cta = useRef<HTMLDivElement>(null);
@@ -60,6 +66,7 @@ export function FlyThrough() {
     const ctx = cv.getContext("2d");
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let target = 0, current = -1, raf = 0, drawn = -1, alive = true;
+    const cleanups: (() => void)[] = [];
 
     // Load the frames in four interleaved runs; until one arrives the nearest earlier frame is shown.
     const imgs: (HTMLImageElement | null)[] = Array(FRAMES).fill(null);
@@ -122,6 +129,7 @@ export function FlyThrough() {
       const w = smooth(clamp01((p - 0.5) / 0.045));
       if (page.current) page.current.style.opacity = w.toFixed(3);
       const d = smooth(clamp01((p - 0.56) / 0.14));
+      if (pop.current) pop.current.style.setProperty("--lift", smooth(clamp01((p - 0.7) / 0.08)).toFixed(3));
       if (shot.current) { shot.current.style.opacity = clamp01(d * 2.2).toFixed(3); shot.current.style.transform = `perspective(1600px) translate3d(0, ${((1 - d) * 16).toFixed(2)}vh, 0) rotateX(${((1 - d) * 34).toFixed(2)}deg) scale(${(0.86 + 0.14 * d).toFixed(4)})`; }
       const a = smooth(clamp01((p - 0.6) / 0.08));
       if (t1.current) { t1.current.style.opacity = a.toFixed(3); t1.current.style.transform = `translate3d(0, ${((1 - a) * 26).toFixed(1)}px, 0)`; t1.current.style.letterSpacing = `${((1 - a) * 0.08).toFixed(3)}em`; }
@@ -158,32 +166,84 @@ export function FlyThrough() {
     size(); read(); current = target; paint(current);
     for (let k = 0; k < 4; k++) load(k);
     window.addEventListener("scroll", onScroll, { passive: true });
-    // the standing dashboard leans a little toward the pointer
+    // the journal leans toward the pointer before the scroll starts; later the standing dashboard does
+    let mx = 0.5, my = 0.5;
     const onMove = (e: PointerEvent) => {
-      const t = tilt.current;
-      if (!t || reduce || e.pointerType !== "mouse" || current < 0.68) return;
-      t.style.setProperty("--tx", (((e.clientX / window.innerWidth) - 0.5) * 7).toFixed(2));
-      t.style.setProperty("--ty", ((0.5 - (e.clientY / window.innerHeight)) * 5).toFixed(2));
+      if (reduce || e.pointerType !== "mouse") return;
+      mx = e.clientX / window.innerWidth; my = e.clientY / window.innerHeight;
+      const f = film.current, t = tilt.current;
+      if (f) {
+        const on = current < 0.1 ? 1 : 0;
+        f.style.setProperty("--hx", ((mx - 0.5) * 5 * on).toFixed(2));
+        f.style.setProperty("--hy", ((0.5 - my) * 4 * on).toFixed(2));
+        if (sheen.current) { sheen.current.style.opacity = String(on); sheen.current.style.setProperty("--sx", `${(mx * 100).toFixed(1)}%`); sheen.current.style.setProperty("--sy", `${(my * 100).toFixed(1)}%`); }
+      }
+      if (t && current >= 0.68) {
+        t.style.setProperty("--tx", ((mx - 0.5) * 11).toFixed(2));
+        t.style.setProperty("--ty", ((0.5 - my) * 8).toFixed(2));
+      }
     };
+
+    // dust in the dark: specks at three depths that drift and shift against each other with the pointer
+    const dc = dust.current, dctx = dc?.getContext("2d");
+    let draf = 0;
+    if (dc && dctx && !reduce) {
+      const n = window.innerWidth < 640 ? 34 : 72;
+      const parts = Array.from({ length: n }, () => ({ x: Math.random(), y: Math.random(), z: 0.25 + Math.random() * 0.75, vx: (Math.random() - 0.5) * 0.00012, vy: -0.00006 - Math.random() * 0.00016 }));
+      let sx = 0.5, sy = 0.5;
+      const fit = () => { const d = Math.min(window.devicePixelRatio || 1, 2); dc.width = Math.round(dc.clientWidth * d); dc.height = Math.round(dc.clientHeight * d); };
+      fit(); window.addEventListener("resize", fit);
+      const loop = () => {
+        draf = requestAnimationFrame(loop);
+        const fade = 1 - smooth(clamp01((Math.max(current, 0) - 0.38) / 0.1));
+        dctx.clearRect(0, 0, dc.width, dc.height);
+        if (fade <= 0) return;
+        sx += (mx - sx) * 0.05; sy += (my - sy) * 0.05;
+        const d = dc.width / Math.max(1, dc.clientWidth);
+        for (const q of parts) {
+          q.x += q.vx * q.z; q.y += q.vy * q.z;
+          if (q.y < -0.05) { q.y = 1.05; q.x = Math.random(); }
+          if (q.x < -0.05) q.x = 1.05; else if (q.x > 1.05) q.x = -0.05;
+          const px = (q.x + (0.5 - sx) * q.z * 0.06) * dc.width, py = (q.y + (0.5 - sy) * q.z * 0.06) * dc.height;
+          const r = (0.5 + q.z * q.z * 2.6) * d;
+          dctx.globalAlpha = fade * (q.z > 0.8 ? 0.16 : 0.1 + q.z * 0.5);
+          dctx.beginPath(); dctx.arc(px, py, r, 0, 6.2832); dctx.fillStyle = "#fff"; dctx.fill();
+        }
+      };
+      loop();
+      const stop = () => { cancelAnimationFrame(draf); window.removeEventListener("resize", fit); };
+      cleanups.push(stop);
+    }
     window.addEventListener("pointermove", onMove, { passive: true });
     window.addEventListener("resize", onResize);
-    return () => { alive = false; window.removeEventListener("pointermove", onMove); window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onResize); cancelAnimationFrame(raf); };
+    return () => { alive = false; cleanups.forEach((f) => f()); window.removeEventListener("pointermove", onMove); window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onResize); cancelAnimationFrame(raf); };
   }, []);
 
   const caps = `${display.className} block font-black leading-[0.95] tracking-[0] will-change-transform`;
   return (
     <section ref={ref} data-dark-scene className="relative h-[640vh] bg-black">
+      {/* a question before the lights come up */}
+      <div aria-hidden className="hero-veil pointer-events-none fixed inset-0 z-[80] grid place-items-center bg-black px-6 text-center text-white">
+        <div>
+          <p className="hero-q1 text-[15px] uppercase tracking-[0.28em] text-white/55 sm:text-[17px]">Why did your last trade lose?</p>
+          <p className={`${display.className} hero-q2 mt-5 text-[13vw] font-black leading-none sm:text-[6.4vw]`}>The record knows.</p>
+        </div>
+      </div>
       <div className="sticky top-0 h-[100svh] overflow-hidden bg-black text-white">
         {/* the film: first frame as a plain image so there is something before the script runs */}
         <div className="hero-ignite absolute inset-0">
+          <div ref={film} className="absolute inset-0 transition-transform duration-500 ease-out will-change-transform" style={{ transform: "perspective(1400px) rotateY(calc(var(--hx, 0) * 1deg)) rotateX(calc(var(--hy, 0) * 1deg)) scale(1.035)" } as CSSProperties}>
           <img src={src(0)} alt="" width={1600} height={900} className="absolute inset-0 h-full w-full object-contain sm:object-cover" />
           <canvas ref={canvas} aria-hidden className="absolute inset-0 h-full w-full" />
+          <div ref={sheen} aria-hidden className="absolute inset-0 mix-blend-screen transition-opacity duration-500" style={{ opacity: 0, background: "radial-gradient(26vw 26vw at var(--sx, 50%) var(--sy, 50%), rgba(255,255,255,0.13), transparent 70%)" } as CSSProperties} />
+          </div>
+          <canvas ref={dust} aria-hidden className="absolute inset-0 h-full w-full" />
         </div>
 
         {/* headline, one word either side of the closed journal */}
         <h1 className="pointer-events-none absolute inset-0 text-center" aria-label="Discipline over impulse.">
-          <span ref={l1} className={`${caps} absolute inset-x-0 bottom-[57svh] text-[13.5vw] sm:bottom-[62svh] sm:text-[9vw]`}><Rise text="Discipline" from={250} /></span>
-          <span ref={l2} className={`${caps} absolute inset-x-0 top-[57svh] text-[13.5vw] sm:top-[61svh] sm:text-[9vw]`}><Rise text="over impulse." from={640} /></span>
+          <span ref={l1} className={`${caps} absolute inset-x-0 bottom-[57svh] text-[13.5vw] sm:bottom-[62svh] sm:text-[9vw]`}><Rise text="Discipline" from={2450} /></span>
+          <span ref={l2} className={`${caps} absolute inset-x-0 top-[57svh] text-[13.5vw] sm:top-[61svh] sm:text-[9vw]`}><Rise text="over impulse." from={2840} /></span>
         </h1>
         <p ref={intro} className="pointer-events-none absolute inset-x-6 bottom-[14svh] mx-auto max-w-[27rem] text-center text-[14px] leading-relaxed text-white/65 sm:text-[14.5px]"><span className="hero-late block">The free trading journal for the decisions, habits and discipline behind your results.</span></p>
         <p ref={mid} aria-hidden className={`${display.className} pointer-events-none absolute inset-x-[6vw] bottom-[15svh] text-center text-[7vw] font-black tracking-[0] text-white/90 sm:inset-x-auto sm:bottom-auto sm:left-[6vw] sm:top-[44svh] sm:max-w-[18vw] sm:text-left sm:text-[3vw] sm:leading-[1.05]`} style={{ opacity: 0 }}>Open the record.</p>
@@ -193,7 +253,7 @@ export function FlyThrough() {
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-[3svh] px-4 pb-[12svh] pt-[calc(64px+3svh)] text-[#0a0a0a]">
           <p ref={t1} aria-hidden className={`${caps} text-center text-[11.5vw] sm:text-[4.3vw]`} style={{ opacity: 0 }}>Every trade, <br className="sm:hidden" />on the record.</p>
           <div ref={shot} className="relative w-full max-w-[min(1040px,92svh)] origin-[50%_100%] will-change-transform sm:w-[58vw]" style={{ opacity: 0 }}>
-            <div ref={tilt} className="relative transition-transform duration-300 ease-out" style={{ transform: "perspective(1600px) rotateY(calc(var(--tx, 0) * 1deg)) rotateX(calc(var(--ty, 0) * 1deg))" } as CSSProperties}>
+            <div ref={tilt} className="relative transition-transform duration-300 ease-out [transform-style:preserve-3d]" style={{ transform: "perspective(1600px) rotateY(calc(var(--tx, 0) * 1deg)) rotateX(calc(var(--ty, 0) * 1deg))" } as CSSProperties}>
             <div className="overflow-hidden rounded-[14px] border border-black/10 bg-[#0b0b0b] shadow-[0_40px_90px_-30px_rgba(10,14,24,0.55),0_8px_24px_-12px_rgba(10,14,24,0.35)]">
               <div className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-white/15" /><span className="h-2.5 w-2.5 rounded-full bg-white/15" /><span className="h-2.5 w-2.5 rounded-full bg-white/15" />
@@ -201,12 +261,20 @@ export function FlyThrough() {
               </div>
               <img src="/site/dashboard.png" alt="The LEDGR dashboard with simulated sample records" width={1440} height={900} className="block h-auto w-full" />
             </div>
+            {/* the stat cards and the chart lift off the screenshot, so the window has depth when it leans */}
+            <div ref={pop} aria-hidden className="pointer-events-none absolute inset-x-px bottom-px [transform-style:preserve-3d]" style={{ top: BAR, "--lift": 0 } as CSSProperties}>
+              {POP.map(([x, y, w, h, z], i) => (
+                <span key={i} className="absolute block overflow-hidden rounded-[7px]" style={{ left: `${(x / 1440) * 100}%`, top: `${(y / 900) * 100}%`, width: `${(w / 1440) * 100}%`, height: `${(h / 900) * 100}%`, transform: `translateZ(calc(var(--lift) * ${z}px))`, boxShadow: "0 calc(var(--lift) * 22px) calc(var(--lift) * 40px) rgba(0,0,0,calc(var(--lift) * 0.6)), 0 0 0 1px rgba(255,255,255,calc(var(--lift) * 0.14))" }}>
+                  <img src="/site/dashboard.png" alt="" className="absolute block max-w-none" style={{ width: `${(1440 / w) * 100}%`, left: `${(-x / w) * 100}%`, top: `${(-y / h) * 100}%` }} />
+                </span>
+              ))}
+            </div>
             {/* notes around the window: a pin on the screenshot, a hairline, and a label in the margin */}
             {NOTES.map((n, i) => {
               const left = n.side === "left";
               const top = `calc(${BAR}px + (100% - ${BAR}px) * ${n.y})`;
               return (
-                <div key={i} ref={(e) => { notes.current[i] = e; }} aria-hidden className="absolute inset-0 hidden lg:block" style={{ "--k": 0 } as CSSProperties}>
+                <div key={i} ref={(e) => { notes.current[i] = e; }} aria-hidden className="absolute inset-0 hidden lg:block" style={{ "--k": 0, transform: "translateZ(72px)" } as CSSProperties}>
                   <span className="absolute h-[9px] w-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white ring-[3px] ring-[#0a0a0a]/85" style={{ top, left: `${n.x * 100}%`, opacity: "var(--k)", transform: "translate(-50%,-50%) scale(calc(0.4 + var(--k) * 0.6))" }} />
                   <span className="absolute h-px bg-[#0a0a0a]/45" style={left
                     ? { top, left: "-3.2vw", width: `calc(3.2vw + ${n.x * 100}%)`, transformOrigin: "100% 50%", transform: "scaleX(var(--k))" }
