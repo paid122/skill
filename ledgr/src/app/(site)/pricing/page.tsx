@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CtaLink } from "@/components/site/CtaLink";
 import { Magnetic } from "@/components/site/Interactive";
 import { Mark } from "@/components/site/Mark";
+import { display } from "@/components/site/displayFont";
 import { Reveal, SectionHeading } from "@/components/site/SiteChrome";
 import { FREE_INCLUDES, PLAN_COMPARE, PLUS, PRO } from "@/lib/plus";
 
@@ -42,7 +43,7 @@ export default function PricingPage() {
         <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.06]" style={{ backgroundImage: "radial-gradient(currentColor 1px, transparent 1px)", backgroundSize: "26px 26px", maskImage: "radial-gradient(ellipse at 50% 20%, black, transparent 65%)" }} />
         <Reveal className="relative mx-auto max-w-3xl text-center">
           <p className="mx-auto mb-7 inline-flex items-center gap-2 rounded-full border border-ink/15 bg-paper/70 px-3 py-1 text-[12.5px] text-ink/70 backdrop-blur">Pricing</p>
-          <h1 className="text-[48px] font-semibold leading-[0.98] tracking-[-0.05em] sm:text-[80px]">Free to journal. <Mark>Plus</Mark> when you want more.</h1>
+          <h1 className={`${display.className} text-[52px] font-black leading-[0.95] tracking-[0] sm:text-[88px]`}>Free to journal. <Mark>Plus</Mark> when you want more.</h1>
           <p className="mx-auto mt-7 max-w-[34rem] text-[17px] leading-relaxed text-ink/60 sm:text-[19px]">Journaling is free, forever. LEDGR+ (${PLUS.priceUsd}) and LEDGR Pro (${PRO.priceUsd}) add more, 30 days at a time, only when you want it.</p>
         </Reveal>
       </section>

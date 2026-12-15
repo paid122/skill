@@ -2,6 +2,7 @@ import { ArrowUpRight, BookOpenCheck, Bug, CalendarCheck, Lightbulb, Megaphone, 
 import type { Metadata } from "next";
 import { Magnetic } from "@/components/site/Interactive";
 import { Mark } from "@/components/site/Mark";
+import { display } from "@/components/site/displayFont";
 import { Reveal, SectionHeading } from "@/components/site/SiteChrome";
 import { SignupForm } from "@/components/site/SignupForm";
 
@@ -62,7 +63,7 @@ export default function CommunityPage() {
               <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60" style={{ background: GLOW }} /><span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: GLOW }} /></span>
               The LEDGR Discord is open
             </p>
-            <h1 className="mx-auto max-w-[15ch] text-[50px] font-semibold leading-[0.98] tracking-[-0.05em] sm:text-[84px]">Grow alongside traders who <Mark>journal</Mark>.</h1>
+            <h1 className={`${display.className} mx-auto max-w-[15ch] text-[52px] font-black leading-[0.95] tracking-[0] sm:text-[88px]`}>Grow alongside traders who <Mark>journal</Mark>.</h1>
             <p className="mx-auto mt-7 max-w-[36rem] text-[17px] leading-relaxed text-ink/60 sm:text-[19px]">A calm place to share lessons, review your weeks together, and build discipline with people who take the process seriously.</p>
           </Reveal>
           <Reveal delay={200}>

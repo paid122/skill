@@ -7,8 +7,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CtaLink } from "@/components/site/CtaLink";
 import { DisciplineDemo, VerseDemo } from "@/components/site/Demos";
-import { Magnetic } from "@/components/site/Interactive";
+import { Compare, Install } from "@/components/site/HomeSections";
+import { PnlCardSection } from "@/components/site/HomeExtras";
+import { LiveCalculator, Magnetic } from "@/components/site/Interactive";
 import { Mark } from "@/components/site/Mark";
+import { display } from "@/components/site/displayFont";
 import { Reveal, SectionHeading, TiltCard } from "@/components/site/SiteChrome";
 import { PLUS } from "@/lib/plus";
 
@@ -87,7 +90,7 @@ export default function FeaturesPage() {
         <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.06]" style={{ backgroundImage: "radial-gradient(currentColor 1px, transparent 1px)", backgroundSize: "26px 26px", maskImage: "radial-gradient(ellipse at 50% 20%, black, transparent 65%)" }} />
         <Reveal className="relative mx-auto max-w-3xl text-center">
           <p className="mx-auto mb-7 inline-flex items-center gap-2 rounded-full border border-ink/15 bg-paper/70 px-3 py-1 text-[12.5px] text-ink/70 backdrop-blur"><LayoutDashboard size={13} /> Features</p>
-          <h1 className="text-[48px] font-semibold leading-[0.98] tracking-[-0.05em] sm:text-[80px]">Every feature, in one <Mark>quiet</Mark> place.</h1>
+          <h1 className={`${display.className} text-[52px] font-black leading-[0.95] tracking-[0] sm:text-[88px]`}>Every feature, in one <Mark>quiet</Mark> place.</h1>
           <p className="mx-auto mt-7 max-w-[36rem] text-[17px] leading-relaxed text-ink/60 sm:text-[19px]">Your journal, analytics, psychology, AI reviews and study, together — so reviewing your process becomes a habit, not a chore.</p>
         </Reveal>
         <Reveal delay={150} className="relative mx-auto mt-10 flex max-w-3xl flex-wrap justify-center gap-2">
@@ -196,6 +199,22 @@ export default function FeaturesPage() {
             <div className="mt-7"><VerseDemo /></div>
           </Reveal>
         </div>
+      </section>
+
+      {/* moved here from the homepage */}
+      <section id="try" className="mx-auto max-w-[1200px] scroll-mt-24 px-5 pt-28 sm:px-8">
+        <Reveal><SectionHeading kicker="Try it — no account needed" title={<>Watch Ledgr do the <Mark>maths</Mark>.</>} sub="Change any number. This is the same calculation engine that runs inside the app, shown in the open." /></Reveal>
+        <Reveal delay={120} className="mt-12"><LiveCalculator /></Reveal>
+      </section>
+      <section className="mx-auto max-w-[1200px] overflow-x-clip px-5 pt-28 sm:px-8">
+        <PnlCardSection />
+      </section>
+      <section className="mx-auto max-w-[1200px] px-5 pt-28 sm:px-8">
+        <Reveal><SectionHeading kicker="Honest comparison" title={<>Still journaling in a <Mark>spreadsheet</Mark>?</>} sub="What most traders use today, next to what Ledgr does for you." /></Reveal>
+        <Reveal delay={100} className="mt-12"><Compare /></Reveal>
+      </section>
+      <section id="install" className="mx-auto max-w-[1200px] scroll-mt-24 px-5 pt-28 sm:px-8">
+        <Reveal><Install /></Reveal>
       </section>
 
       {/* ------------------------------------------------------------ Final CTA */}

@@ -39,7 +39,7 @@ export function SiteHeader() {
   const clear = onDark && !open;
   const signedIn = !!session;
   return (
-    <header className={cx("fixed inset-x-0 top-0 z-50 pt-[env(safe-area-inset-top)] transition-[background,border-color] duration-200", clear ? "border-b border-transparent" : scrolled || open ? "border-b border-ink/10 bg-paper/75 backdrop-blur-xl" : "border-b border-transparent")}
+    <header className={cx("fixed inset-x-0 top-0 z-50 pt-[env(safe-area-inset-top)] transition-[background,border-color] duration-200", clear ? (scrolled ? "border-b border-transparent bg-black/55 backdrop-blur-xl" : "border-b border-transparent") : scrolled || open ? "border-b border-ink/10 bg-paper/75 backdrop-blur-xl" : "border-b border-transparent")}
       style={clear ? ({ "--ink": "#ffffff", "--paper": "#000000", "--accent": "#ffffff", "--text": "#ffffff", "--color-text": "#ffffff" } as CSSProperties) : undefined}>
       <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-6 px-5 sm:px-8">
         <Link href="/" className="flex items-center gap-2.5 text-ink" aria-label="Ledgr home"><LogoMark size={26} /><Wordmark className="text-ink" /></Link>
@@ -83,7 +83,7 @@ export function SiteFooter() {
           <p className="verse-text mt-6 max-w-xs text-[15px] leading-snug text-ink/70">“Let all things be done decently and in order.”</p>
           <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-ink/40">1 Corinthians 14:40 · KJV</p>
         </div>
-        <FooterCol title="Product" links={[["Features", "/features"], ["Pricing", "/pricing"], ["Install the app", "/#install"], ["Open the app", "/dashboard"]]} />
+        <FooterCol title="Product" links={[["Features", "/features"], ["Pricing", "/pricing"], ["Install the app", "/features#install"], ["Open the app", "/dashboard"]]} />
         <FooterCol title="People" links={[["Reviews", "/reviews"], ["Community", "/community"], ["Affiliates", "/affiliates"]]} />
         <FooterCol title="Legal" links={[["Privacy", "/privacy"], ["Terms", "/terms"]]} />
       </div>
