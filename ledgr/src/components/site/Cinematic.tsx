@@ -89,10 +89,10 @@ const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 /** The night snowfield photo; the camera pushes slowly toward the glowing line as --p goes 0 to 1. */
 function NightScene({ src }: { src: string }) {
   return (
-    <div aria-hidden className="absolute inset-0 overflow-hidden bg-[#07080b]">
+    <div aria-hidden className="absolute inset-0 overflow-hidden bg-[#05070c]">
       <img src={src} alt="" className="scene-layer h-full w-full origin-[46%_58%] object-cover object-[52%_50%] sm:object-center" style={{ transform: "scale(calc(1.02 + var(--p, 0) * 0.16))" }} />
       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(4,5,8,0.35)_0%,rgba(4,5,8,0)_30%,rgba(4,5,8,0)_70%,rgba(4,5,8,0.3)_100%)]" />
-      <div className="absolute inset-x-0 bottom-0 h-[22%] bg-gradient-to-b from-transparent to-paper" />
+      <div className="absolute inset-x-0 top-0 h-[18%] bg-gradient-to-b from-[#05070c] to-transparent" />
     </div>
   );
 }
@@ -141,7 +141,7 @@ export function ScrollScene({ lines, after, photo }: { lines: ReactNode[]; after
 
   return (
     <>
-      <section ref={ref} className="relative" style={{ height: `${(n + 1) * 100}vh` }}>
+      <section ref={ref} data-dark-scene={photo ? "" : undefined} className="relative" style={{ height: `${(n + 1) * 100}vh` }}>
         <div className="sticky top-0 h-[100svh] overflow-hidden">
           {photo ? <NightScene src={photo} /> : <Landscape />}
           <div className={photo ? "absolute inset-0 grid items-start justify-items-center px-6 pt-[13svh] sm:items-center sm:justify-items-start sm:px-[6vw] sm:pt-0" : "absolute inset-0 grid place-items-center px-6"}>
@@ -155,7 +155,7 @@ export function ScrollScene({ lines, after, photo }: { lines: ReactNode[]; after
           </div>
         </div>
       </section>
-      {after && <div className="relative mx-auto -mt-[2vh] max-w-xl px-6 pb-10 text-center">{after}</div>}
+      {after && <div className={photo ? "relative mx-auto max-w-xl px-6 pb-10 pt-16 text-center" : "relative mx-auto -mt-[2vh] max-w-xl px-6 pb-10 text-center"}>{after}</div>}
     </>
   );
 }
