@@ -24,9 +24,22 @@ export function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => { const f = () => setScrolled(window.scrollY > 8); f(); window.addEventListener("scroll", f, { passive: true }); return () => window.removeEventListener("scroll", f); }, []);
   useEffect(() => setOpen(false), [path]);
+  // Over a dark cinematic scene the bar goes clear with white text.
+  const [onDark, setOnDark] = useState(false);
+  useEffect(() => {
+    const f = () => {
+      let d = false;
+      document.querySelectorAll("[data-dark-scene]").forEach((n) => { const r = n.getBoundingClientRect(); if (r.top <= 32 && r.bottom >= 64) d = true; });
+      setOnDark(d);
+    };
+    f(); window.addEventListener("scroll", f, { passive: true }); window.addEventListener("resize", f); window.addEventListener("ledgr:scene", f);
+    return () => { window.removeEventListener("scroll", f); window.removeEventListener("resize", f); window.removeEventListener("ledgr:scene", f); };
+  }, [path]);
+  const clear = onDark && !open;
   const signedIn = !!session;
   return (
-    <header className={cx("fixed inset-x-0 top-0 z-50 pt-[env(safe-area-inset-top)] transition-[background,border-color] duration-200", scrolled || open ? "border-b border-ink/10 bg-paper/75 backdrop-blur-xl" : "border-b border-transparent")}>
+    <header className={cx("fixed inset-x-0 top-0 z-50 pt-[env(safe-area-inset-top)] transition-[background,border-color] duration-200", clear ? "border-b border-transparent" : scrolled || open ? "border-b border-ink/10 bg-paper/75 backdrop-blur-xl" : "border-b border-transparent")}
+      style={clear ? ({ "--ink": "#ffffff", "--paper": "#000000", "--accent": "#ffffff", "--text": "#ffffff", "--color-text": "#ffffff" } as CSSProperties) : undefined}>
       <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-6 px-5 sm:px-8">
         <Link href="/" className="flex items-center gap-2.5 text-ink" aria-label="Ledgr home"><LogoMark size={26} /><Wordmark className="text-ink" /></Link>
         <nav aria-label="Site" className="hidden flex-1 items-center gap-1 md:flex">

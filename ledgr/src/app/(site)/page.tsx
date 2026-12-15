@@ -33,19 +33,19 @@ export default function LandingPage() {
       {/* ------------------------------------------------------------ Hero */}
       <FlyThrough />
 
-      {/* ------------------------------------------------------- Marquee */}
-      <div className="overflow-hidden border-y border-ink/10 py-5" aria-hidden>
-        <div className="marquee flex w-max gap-10 whitespace-nowrap text-[15px] text-ink/40">
-          {[...MARQUEE, ...MARQUEE].map((m, i) => <span key={i} className="flex items-center gap-10">{m}<span className="h-1 w-1 rounded-full bg-ink/25" /></span>)}
-        </div>
-      </div>
-
       {/* ------------------------------------------------ Cinematic scene */}
       <ScrollScene
         photo="/site/snow-night.webp"
         lines={["Discipline is quiet.", "It shows up in the record.", "Write it down. Read it back. Do better."]}
         after={<p className="text-[17px] leading-relaxed text-ink/60">Most trading mistakes repeat because nobody wrote them down. Ledgr keeps the honest record — every entry, every emotion, every lesson — so the next session starts wiser than the last.</p>}
       />
+
+      {/* ------------------------------------------------------- Marquee */}
+      <div className="overflow-hidden border-y border-ink/10 py-5" aria-hidden>
+        <div className="marquee flex w-max gap-10 whitespace-nowrap text-[15px] text-ink/40">
+          {[...MARQUEE, ...MARQUEE].map((m, i) => <span key={i} className="flex items-center gap-10">{m}<span className="h-1 w-1 rounded-full bg-ink/25" /></span>)}
+        </div>
+      </div>
 
       {/* --------------------------------------------------- Scroll story */}
       <section id="showcase" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 pt-28 sm:px-8">
