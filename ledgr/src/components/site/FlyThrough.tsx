@@ -46,6 +46,7 @@ export function FlyThrough() {
   const mid = useRef<HTMLParagraphElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const shot = useRef<HTMLDivElement>(null);
+  const tilt = useRef<HTMLDivElement>(null);
   const t1 = useRef<HTMLParagraphElement>(null);
   const note = useRef<HTMLParagraphElement>(null);
   const cta = useRef<HTMLDivElement>(null);
@@ -157,8 +158,16 @@ export function FlyThrough() {
     size(); read(); current = target; paint(current);
     for (let k = 0; k < 4; k++) load(k);
     window.addEventListener("scroll", onScroll, { passive: true });
+    // the standing dashboard leans a little toward the pointer
+    const onMove = (e: PointerEvent) => {
+      const t = tilt.current;
+      if (!t || reduce || e.pointerType !== "mouse" || current < 0.68) return;
+      t.style.setProperty("--tx", (((e.clientX / window.innerWidth) - 0.5) * 7).toFixed(2));
+      t.style.setProperty("--ty", ((0.5 - (e.clientY / window.innerHeight)) * 5).toFixed(2));
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
     window.addEventListener("resize", onResize);
-    return () => { alive = false; window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onResize); cancelAnimationFrame(raf); };
+    return () => { alive = false; window.removeEventListener("pointermove", onMove); window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onResize); cancelAnimationFrame(raf); };
   }, []);
 
   const caps = `${display.className} block font-black leading-[0.95] tracking-[0] will-change-transform`;
@@ -184,6 +193,7 @@ export function FlyThrough() {
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-[3svh] px-4 pb-[12svh] pt-[calc(64px+3svh)] text-[#0a0a0a]">
           <p ref={t1} aria-hidden className={`${caps} text-center text-[11.5vw] sm:text-[4.3vw]`} style={{ opacity: 0 }}>Every trade, <br className="sm:hidden" />on the record.</p>
           <div ref={shot} className="relative w-full max-w-[min(1040px,92svh)] origin-[50%_100%] will-change-transform sm:w-[58vw]" style={{ opacity: 0 }}>
+            <div ref={tilt} className="relative transition-transform duration-300 ease-out" style={{ transform: "perspective(1600px) rotateY(calc(var(--tx, 0) * 1deg)) rotateX(calc(var(--ty, 0) * 1deg))" } as CSSProperties}>
             <div className="overflow-hidden rounded-[14px] border border-black/10 bg-[#0b0b0b] shadow-[0_40px_90px_-30px_rgba(10,14,24,0.55),0_8px_24px_-12px_rgba(10,14,24,0.35)]">
               <div className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-white/15" /><span className="h-2.5 w-2.5 rounded-full bg-white/15" /><span className="h-2.5 w-2.5 rounded-full bg-white/15" />
@@ -208,6 +218,7 @@ export function FlyThrough() {
                 </div>
               );
             })}
+            </div>
           </div>
         </div>
         <p ref={note} className="pointer-events-none absolute inset-x-0 bottom-[1.6svh] text-center text-[11.5px] text-black/55" style={{ opacity: 0 }}>The real dashboard, shown with simulated sample records</p>
