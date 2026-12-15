@@ -1,11 +1,8 @@
 "use client";
 import { ArrowRight } from "lucide-react";
-import { Lexend_Giga } from "next/font/google";
 import { useEffect, useRef } from "react";
 import { CtaLink } from "@/components/site/CtaLink";
-
-// Wide display face for the hero lettering only.
-const display = Lexend_Giga({ subsets: ["latin"], weight: ["400", "500"], display: "swap" });
+import { display } from "@/components/site/displayFont";
 
 const smooth = (x: number) => x * x * (3 - 2 * x);
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
