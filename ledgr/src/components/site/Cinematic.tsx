@@ -146,7 +146,7 @@ export function ScrollScene({ lines, after, photo }: { lines: ReactNode[]; after
           <div className={photo ? "absolute inset-0 grid items-start justify-items-center px-6 pt-[15svh] sm:pt-[calc(64px+7svh)]" : "absolute inset-0 grid place-items-center px-6"}>
             {lines.map((line, i) => (
               <h2 key={i} ref={(h) => { lineRefs.current[i] = h; }} aria-hidden={i !== 0}
-                className={photo ? `scene-text ${display.className} col-start-1 row-start-1 max-w-[14ch] text-balance text-center text-[9.4vw] font-black leading-[0.98] tracking-[0] text-white will-change-transform sm:max-w-[80vw] sm:text-[5.2vw]` : "scene-text col-start-1 row-start-1 max-w-[16ch] text-center text-[44px] font-semibold leading-[1.02] tracking-[-0.045em] text-white will-change-transform sm:text-[72px] lg:text-[104px]"}
+                className={photo ? `scene-text lux ${display.className} col-start-1 row-start-1 max-w-[14ch] text-balance text-center text-[9.4vw] font-black leading-[0.98] tracking-[0] text-white will-change-transform sm:max-w-[80vw] sm:text-[5.2vw]` : "scene-text col-start-1 row-start-1 max-w-[16ch] text-center text-[44px] font-semibold leading-[1.02] tracking-[-0.045em] text-white will-change-transform sm:text-[72px] lg:text-[104px]"}
                 style={{ opacity: i === 0 ? 1 : 0 }}>
                 {line}
               </h2>

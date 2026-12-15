@@ -23,11 +23,11 @@ const STEPS = ["Closed", "Open", "On the record"];
 const POP = [[82, 331, 203, 102, 30], [294, 331, 203, 102, 40], [506, 331, 203, 102, 50], [718, 331, 203, 102, 40], [930, 331, 203, 102, 30], [82, 451, 400, 264, 66]] as const;
 
 /** A line of the headline whose letters rise into place one after another on load. */
-function Rise({ text, from = 0 }: { text: string; from?: number }) {
+function Rise({ text, from = 0, tone = "" }: { text: string; from?: number; tone?: string }) {
   return (
     <span className="inline-block overflow-hidden pb-[0.14em] align-bottom [margin-bottom:-0.14em]" aria-hidden>
       {text.split("").map((ch, i) => (
-        <span key={i} className="hero-rise inline-block whitespace-pre" style={{ animationDelay: `${from + i * 38}ms` }}>{ch}</span>
+        <span key={i} className={`hero-rise inline-block whitespace-pre ${tone}`} style={{ animationDelay: `${from + i * 38}ms` }}>{ch}</span>
       ))}
     </span>
   );
@@ -115,7 +115,7 @@ export function FlyThrough() {
         if (!h) return;
         h.style.opacity = (1 - out).toFixed(3);
         h.style.transform = `translate3d(0, ${(dir * out * 9).toFixed(2)}vh, 0) scale(${(1 + out * 0.12).toFixed(4)})`;
-        h.style.letterSpacing = `${(out * 0.18).toFixed(3)}em`;
+        h.style.letterSpacing = `${(0.06 + out * 0.18).toFixed(3)}em`;
         h.style.filter = out > 0.01 ? `blur(${(out * 14).toFixed(1)}px)` : "none";
       };
       leave(l1.current, -1); leave(l2.current, 1);
@@ -226,7 +226,7 @@ export function FlyThrough() {
       <div aria-hidden className="hero-veil pointer-events-none fixed inset-0 z-[80] grid place-items-center bg-black px-6 text-center text-white">
         <div>
           <p className="hero-q1 text-[15px] uppercase tracking-[0.28em] text-white/55 sm:text-[17px]">Why did your last trade lose?</p>
-          <p className={`${display.className} hero-q2 mt-5 text-[13vw] font-black leading-none sm:text-[6.4vw]`}>The record knows.</p>
+          <p className={`${display.className} hero-q2 lux mt-5 text-[12vw] font-black leading-none sm:text-[5.6vw]`}>The record knows.</p>
         </div>
       </div>
       <div className="sticky top-0 h-[100svh] overflow-hidden bg-black text-white">
@@ -242,11 +242,11 @@ export function FlyThrough() {
 
         {/* headline, one word either side of the closed journal */}
         <h1 className="pointer-events-none absolute inset-0 text-center" aria-label="Discipline over impulse.">
-          <span ref={l1} className={`${caps} absolute inset-x-0 bottom-[57svh] text-[13.5vw] sm:bottom-[62svh] sm:text-[9vw]`}><Rise text="Discipline" from={2450} /></span>
-          <span ref={l2} className={`${caps} absolute inset-x-0 top-[57svh] text-[13.5vw] sm:top-[61svh] sm:text-[9vw]`}><Rise text="over impulse." from={2840} /></span>
+          <span ref={l1} className={`${caps} absolute inset-x-0 bottom-[57svh] text-[10.5vw] uppercase sm:bottom-[62svh] sm:text-[7vw]`}><Rise text="Discipline" from={2450} tone="lux" /></span>
+          <span ref={l2} className={`${caps} absolute inset-x-0 top-[57svh] text-[10.5vw] uppercase sm:top-[61svh] sm:text-[7vw]`}><Rise text="over impulse." from={2840} tone="lux" /></span>
         </h1>
         <p ref={intro} className="pointer-events-none absolute inset-x-6 bottom-[14svh] mx-auto max-w-[27rem] text-center text-[14px] leading-relaxed text-white/65 sm:text-[14.5px]"><span className="hero-late block">The free trading journal for the decisions, habits and discipline behind your results.</span></p>
-        <p ref={mid} aria-hidden className={`${display.className} pointer-events-none absolute inset-x-[6vw] bottom-[15svh] text-center text-[7vw] font-black tracking-[0] text-white/90 sm:inset-x-auto sm:bottom-auto sm:left-[6vw] sm:top-[44svh] sm:max-w-[18vw] sm:text-left sm:text-[3vw] sm:leading-[1.05]`} style={{ opacity: 0 }}>Open the record.</p>
+        <p ref={mid} aria-hidden className={`${display.className} pointer-events-none absolute inset-x-[6vw] bottom-[15svh] text-center text-[7vw] font-black tracking-[0] lux sm:inset-x-auto sm:bottom-auto sm:left-[6vw] sm:top-[44svh] sm:max-w-[18vw] sm:text-left sm:text-[3vw] sm:leading-[1.05]`} style={{ opacity: 0 }}>Open the record.</p>
 
         {/* the blank page, now the whole screen, with the dashboard on it */}
         <div ref={page} aria-hidden className="pointer-events-none absolute inset-0 bg-[#f7f8fa]" style={{ opacity: 0 }} />
