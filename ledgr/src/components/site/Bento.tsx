@@ -3,7 +3,7 @@ import { chronological, closedOnly, computeStats, dailyPnl, disciplineScore, enr
 import { buildSampleState } from "@/lib/sample";
 import { addDays, fmtMoney, fmtPct, fmtR, today, weekStart } from "@/lib/util";
 import { DrawOnView, Ring } from "./Interactive";
-import { Reveal, TiltCard } from "./SiteChrome";
+import { Reveal } from "./SiteChrome";
 
 /** Feature grid. Every number is calculated from the simulated sample journal. */
 export function Bento() {
@@ -29,7 +29,6 @@ export function Bento() {
   return (
     <div className="grid gap-4 md:grid-cols-6">
       <Reveal className="md:col-span-4">
-        <TiltCard className="h-full rounded-[26px]" max={5}>
         <div className={card + " h-full"}>
           <p className="text-[13px] text-ink/50">Equity curve</p>
           <p className="mt-2 text-[26px] font-semibold tracking-tight">Every closed trade, in order.</p>
@@ -44,10 +43,8 @@ export function Bento() {
             <span>Max drawdown <b className="font-mono font-medium text-ink">{fmtMoney(stats.maxDD.amount, "USD")}</b></span>
           </div>
         </div>
-        </TiltCard>
       </Reveal>
       <Reveal delay={80} className="md:col-span-2">
-        <TiltCard className="h-full rounded-[26px]" max={5}>
         <div className={card + " flex h-full flex-col items-center text-center"}>
           <p className="self-start text-[13px] text-ink/50">Discipline score</p>
           <div className="relative mt-4 text-ink">
@@ -56,10 +53,8 @@ export function Bento() {
           </div>
           <p className="mt-4 text-[14px] leading-relaxed text-ink/60">Built from journal completion, plan adherence and reflection. Never from profit.</p>
         </div>
-        </TiltCard>
       </Reveal>
       <Reveal delay={60} className="md:col-span-2">
-        <TiltCard className="h-full rounded-[26px]" max={5}>
         <div className={card + " h-full"}>
           <p className="text-[13px] text-ink/50">Calendar</p>
           <div className="mt-5 grid grid-cols-7 gap-1.5" aria-hidden>
@@ -71,39 +66,32 @@ export function Bento() {
           </div>
           <p className="mt-5 text-[14px] leading-relaxed text-ink/60">Five weeks at a glance. Click any day in the app to open its trades.</p>
         </div>
-        </TiltCard>
       </Reveal>
       <Reveal delay={120} className="md:col-span-4">
-        <TiltCard className="h-full rounded-[26px]" max={5}>
         <div className={card + " h-full"}>
           <p className="flex items-center gap-2 text-[13px] text-ink/50"><Sparkles size={14} /> MatrixX AI</p>
           <div className="mt-5 flex flex-col gap-3">
             <p className="ml-auto max-w-[80%] rounded-2xl rounded-br-md bg-ink px-4 py-2.5 text-[14px] text-paper">What did my most recent lesson say?</p>
             <div className="max-w-[90%] rounded-2xl rounded-bl-md border border-ink/10 bg-paper-2 px-4 py-3 text-[14px] leading-relaxed text-ink/80">
-              {best ? <>On <span className="rounded border border-ink/25 px-1 font-mono text-[12px]">#{best.trade.number}</span> ({best.trade.symbol}, {best.trade.setup || "no setup"}) you wrote: “{best.trade.reflection.learned}”, and you rated the execution {best.trade.grade ?? "ungraded"}.</> : "Ask about any trade, week or habit."}
+              {best ? <>On <span className="rounded border border-ink/25 px-1 font-mono text-[12px]">#{best.trade.number}</span> ({best.trade.symbol}, {best.trade.setup || "no setup"}) you wrote: “{best.trade.reflection.learned}” — and you rated the execution {best.trade.grade ?? "ungraded"}.</> : "Ask about any trade, week or habit."}
             </div>
           </div>
           <p className="mt-5 text-[14px] leading-relaxed text-ink/60">Answers come from your own records and link to the trades they cite. No predictions, no advice.</p>
         </div>
-        </TiltCard>
       </Reveal>
       <Reveal delay={60} className="md:col-span-3">
-        <TiltCard className="h-full rounded-[26px]" max={5}>
         <div className={card + " h-full"}>
           <p className="flex items-center gap-2 text-[13px] text-ink/50"><BookOpen size={14} /> Verse on every page</p>
           <blockquote className="verse-text mt-5 text-[22px] leading-snug text-ink">He that is slow to wrath is of great understanding: but he that is hasty of spirit exalteth folly.</blockquote>
           <p className="mt-4 text-[11.5px] font-semibold uppercase tracking-[0.18em] text-ink/50">Proverbs 14:29 · KJV · Psychology page</p>
         </div>
-        </TiltCard>
       </Reveal>
       <Reveal delay={120} className="md:col-span-3">
-        <TiltCard className="h-full rounded-[26px]" max={5}>
         <div className="site-shadow relative h-full overflow-hidden rounded-[26px] border border-ink/10 bg-ink p-7 text-paper">
           <p className="flex items-center gap-2 text-[13px] text-paper/60"><Lock size={14} /> Private by design</p>
           <p className="mt-5 text-[26px] font-semibold leading-tight tracking-tight">Works without an account. Syncs only if you want it to.</p>
           <p className="mt-4 text-[14px] leading-relaxed text-paper/65">Your journal lives in your browser. With an account, database rules make every record readable by you alone.</p>
         </div>
-        </TiltCard>
       </Reveal>
       <p className="md:col-span-6 text-center text-[11.5px] text-ink/40">Figures above are calculated from simulated sample records.</p>
     </div>

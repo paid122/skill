@@ -1,53 +1,75 @@
-import { Bot, Brain, ChartNoAxesCombined, FileText, LayoutDashboard, NotebookPen, type LucideIcon } from "lucide-react";
-import { computeStats, enrich, groupStats } from "@/lib/calc";
+import { computeStats, disciplineScore, enrich, frequency, groupStats } from "@/lib/calc";
 import { buildSampleState } from "@/lib/sample";
-import { fmtMoney, fmtPct } from "@/lib/util";
-import { Parallax } from "./SiteChrome";
+import { fmtMoney, fmtNum, fmtPct, fmtR } from "@/lib/util";
 
 /**
- * Two answers a journal gives you, shown straight under the hero.
- * Both are calculated from the simulated sample journal, and labelled as such.
+ * Floating insight cards for the landing hero. Every figure is computed by Ledgr's own
+ * calculation engine from the simulated sample journal — and labelled as such.
  */
-export function HeroInsights() {
-  const list = enrich(buildSampleState().trades);
-  const all = computeStats(list);
-  const setups = groupStats(list, (x) => x.trade.setup).filter((g) => g.stats.closed >= 5);
-  const best = [...setups].sort((a, b) => b.stats.net - a.stats.net)[0];
-  const habits = groupStats(list, (x) => x.trade.mistakes).filter((g) => g.stats.closed >= 3);
-  const worst = [...habits].sort((a, b) => a.stats.net - b.stats.net)[0];
-  if (!best || !worst) return null;
+function sampleInsights() {
+  const s = buildSampleState();
+  const list = enrich(s.trades);
+  const setups = groupStats(list, (x) => x.trade.setup || null).filter((g) => g.stats.closed >= 10 && g.stats.avgR !== null);
+  const best = [...setups].sort((a, b) => (b.stats.avgR as number) - (a.stats.avgR as number))[0];
+  // The documented mistake whose trades lost the most in total. If none lost money, fall back to the most repeated one.
+  const mistakes = frequency(list.flatMap((x) => x.trade.mistakes)).map((m) => ({ ...m, stats: computeStats(list.filter((x) => x.trade.mistakes.includes(m.key))) }));
+  const costliest = [...mistakes].filter((m) => m.stats.net < 0).sort((a, b) => a.stats.net - b.stats.net)[0];
+  const topMistake = costliest ?? mistakes[0];
+  const withMistake = topMistake?.stats ?? null;
+  const mistakeIsCost = !!costliest;
+  const disc = disciplineScore(s.trades, s.dailyJournals);
+  const followed = computeStats(list.filter((x) => x.trade.reflection.followedPlan === "yes"));
+  return { best, topMistake, withMistake, mistakeIsCost, disc, followed };
+}
 
-  const card = "site-shadow rounded-[26px] border border-ink/10 bg-paper p-6 text-left sm:p-7";
-  const row = (label: string, s: typeof best.stats, tone: string, icons: LucideIcon[]) => (
-    <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-3">
-      <span className="num rounded-full border border-ink/10 bg-paper-2 px-3 py-1 text-[15px] font-medium" style={{ color: tone }}>{fmtMoney(s.net, "USD", { sign: true })}</span>
-      <span className="mr-auto text-[13.5px] text-ink/55">{label}</span>
-      <span className="flex gap-2" aria-hidden>
-        {icons.map((Icon, i) => (
-          <span key={i} className="grid h-10 w-10 place-items-center rounded-[13px] bg-ink text-paper shadow-[inset_0_1px_0_rgba(255,255,255,.28),0_8px_14px_-8px_rgba(0,0,0,.7)]"><Icon size={18} strokeWidth={1.8} /></span>
-        ))}
-      </span>
+function Bars({ values }: { values: number[] }) {
+  const max = Math.max(...values.map(Math.abs), 1);
+  return (
+    <div className="flex h-8 items-end gap-[3px]" aria-hidden>
+      {values.map((v, i) => <span key={i} className={`w-[5px] rounded-full ${v >= 0 ? "bg-ink" : "bg-ink/25"}`} style={{ height: `${Math.max(12, (Math.abs(v) / max) * 100)}%` }} />)}
     </div>
   );
+}
+
+export function HeroInsights() {
+  const { best, topMistake, withMistake, mistakeIsCost, disc, followed } = sampleInsights();
+  const cards = [
+    best && {
+      key: "setup", title: "Strongest setup", line: `${best.key} · ${fmtPct(best.stats.winRate, 0)} win rate over ${best.stats.closed} trades`,
+      value: fmtR(best.stats.avgR), sub: "average R", visual: <Bars values={[0.8, -0.6, 1.4, 1.1, -0.9, 2.1, 0.7, 1.6, -0.4, 1.9]} />, pos: "md:-rotate-[1.5deg]",
+    },
+    topMistake && withMistake && {
+      key: "habit", title: mistakeIsCost ? "Costliest habit" : "Most repeated mistake", line: `${topMistake.key} · recorded ${topMistake.count} times`,
+      value: mistakeIsCost ? fmtMoney(withMistake.net, "USD", { sign: true }) : `${topMistake.count}×`, sub: mistakeIsCost ? "net on those trades" : "times documented", visual: <Bars values={[-0.7, 0.4, -1.1, -0.8, 0.3, -1.4, -0.6, -0.9]} />, pos: "md:translate-y-10 md:rotate-[1.2deg]",
+    },
+    disc.score !== null && {
+      key: "discipline", title: "Discipline score", line: `Plan followed on ${followed.closed} trades · ${fmtPct(followed.winRate, 0)} win rate`,
+      value: fmtNum(disc.score, 0), sub: "out of 100", visual: (
+        <div className="h-2 w-full overflow-hidden rounded-full bg-ink/10"><div className="h-full rounded-full bg-ink" style={{ width: `${disc.score}%` }} /></div>
+      ), pos: "md:-translate-y-2 md:-rotate-[0.8deg]",
+    },
+  ].filter(Boolean) as { key: string; title: string; line: string; value: string; sub: string; visual: React.ReactNode; pos: string }[];
+
   return (
-    <div className="relative mx-auto mt-14 max-w-[980px] sm:mt-16">
-      <div className="grid gap-4 sm:grid-cols-2 sm:gap-0">
-        <Parallax speed={0.06} className="relative sm:-mr-4 sm:z-10">
-          <div className={card}>
-            <p className="text-[13px] text-ink/50">Your best setup</p>
-            <p className="mt-1.5 text-[22px] font-semibold tracking-tight">{best.key}</p>
-            {row(`${fmtPct(best.stats.winRate, 0)} won over ${best.stats.closed} trades`, best.stats, "#1f8a57", [NotebookPen, LayoutDashboard, FileText])}
+    <div className="relative mx-auto mt-16 max-w-[1080px]">
+      <div className="grid gap-4 md:grid-cols-3">
+        {cards.map((c, i) => (
+          <div key={c.key} className={`drift ${c.pos}`} style={{ animationDelay: `${i * 0.9}s` }}>
+            <div className="site-shadow rounded-[22px] border border-ink/10 bg-paper p-6 text-left">
+              <p className="text-[19px] font-semibold tracking-tight">{c.title}</p>
+              <p className="mt-1.5 text-[13.5px] leading-snug text-ink/55">{c.line}</p>
+              <div className="mt-5 flex items-end justify-between gap-4">
+                <div>
+                  <p className="font-mono text-[26px] font-medium leading-none">{c.value}</p>
+                  <p className="mt-1.5 text-[11.5px] text-ink/45">{c.sub}</p>
+                </div>
+                <div className="w-28">{c.visual}</div>
+              </div>
+            </div>
           </div>
-        </Parallax>
-        <Parallax speed={-0.05} className="sm:-ml-4 sm:mt-14">
-          <div className={card + " sm:pl-14"}>
-            <p className="text-[13px] text-ink/50">Your costliest habit</p>
-            <p className="mt-1.5 text-[22px] font-semibold tracking-tight">{worst.key}</p>
-            {row(`${fmtPct(worst.stats.winRate, 0)} won over ${worst.stats.closed} trades`, worst.stats, "#c0392b", [ChartNoAxesCombined, Brain, Bot])}
-          </div>
-        </Parallax>
+        ))}
       </div>
-      <p className="mt-5 text-center text-[12px] text-ink/40">From the simulated sample journal ({all.closed} closed trades). Yours will show your own.</p>
+      <p className="mt-10 text-center text-[11.5px] text-ink/40">Examples calculated by Ledgr from simulated sample records — not real trading results.</p>
     </div>
   );
 }

@@ -106,7 +106,7 @@ export function Reveal({ children, delay = 0, className, as: Tag = "div" }: { ch
     return () => io.disconnect();
   }, []);
   const style: CSSProperties = { transitionDelay: `${delay}ms` };
-  return <Tag ref={ref as never} style={style} className={cx("origin-bottom transition-[opacity,transform,filter] duration-700 ease-[cubic-bezier(.2,.8,.2,1)]", shown ? "opacity-100 blur-0 [transform:none]" : "opacity-0 blur-[2px] [transform:perspective(1200px)_translateY(28px)_rotateX(14deg)]", className)}>{children}</Tag>;
+  return <Tag ref={ref as never} style={style} className={cx("transition-[opacity,transform,filter] duration-700 ease-[cubic-bezier(.2,.8,.2,1)]", shown ? "translate-y-0 opacity-100 blur-0" : "translate-y-6 opacity-0 blur-[2px]", className)}>{children}</Tag>;
 }
 
 /** 3D tilt that follows the pointer (disabled for touch and reduced motion). */
@@ -128,54 +128,6 @@ export function TiltCard({ children, className, max = 7 }: { children: ReactNode
       <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-60 mix-blend-overlay" style={{ background: "radial-gradient(600px circle at var(--gx,50%) var(--gy,0%), rgba(255,255,255,.18), transparent 40%)" }} />
     </div>
   );
-}
-
-/**
- * Scroll-driven 3D: the content starts tipped back in space and swings upright as it scrolls
- * to the middle of the screen. Static for reduced motion.
- */
-export function Scroll3D({ children, className, tilt = 26 }: { children: ReactNode; className?: string; tilt?: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const r = el.getBoundingClientRect(), vh = window.innerHeight;
-      // 0 when the top edge enters the bottom of the screen, 1 once the card is centred
-      const p = Math.min(1, Math.max(0, (vh - r.top) / (vh * 0.75)));
-      const e = 1 - Math.pow(1 - p, 3);
-      el.style.transform = `perspective(1600px) rotateX(${(1 - e) * tilt}deg) scale(${0.9 + e * 0.1}) translateY(${(1 - e) * 40}px)`;
-    };
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); };
-  }, [tilt]);
-  return <div ref={ref} className={cx("origin-[50%_100%] will-change-transform", className)}>{children}</div>;
-}
-
-/** Moves its content at a different speed from the page as it scrolls, for depth. */
-export function Parallax({ children, className, speed = 0.15 }: { children: ReactNode; className?: string; speed?: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const r = el.getBoundingClientRect();
-      const off = r.top + r.height / 2 - window.innerHeight / 2;
-      el.style.transform = `translate3d(0, ${(-off * speed).toFixed(1)}px, 0)`;
-    };
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("scroll", onScroll); };
-  }, [speed]);
-  return <div ref={ref} className={cx("will-change-transform", className)}>{children}</div>;
 }
 
 export function SectionHeading({ kicker, title, sub, center }: { kicker?: string; title: ReactNode; sub?: ReactNode; center?: boolean }) {

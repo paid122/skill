@@ -432,7 +432,12 @@ select.input {
 .cursor-ripple { position: fixed; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 9999px; border: 1.5px solid #fff; animation: cursor-ripple .55s cubic-bezier(.2,.8,.2,1) forwards; }
 @keyframes cursor-ripple { from { transform: scale(1); opacity: .9; } to { transform: scale(7); opacity: 0; } }
 
-/* Hero depth planes: the type recedes while the insight cards rise in front of it (--hp is 0 to 1). */
-.hero-type { transform: translate3d(0, calc(var(--hp, 0) * 70px), 0) scale(calc(1 - var(--hp, 0) * 0.07)); opacity: calc(1 - var(--hp, 0) * 0.7); transform-origin: 50% 0; will-change: transform, opacity; }
-.hero-cards { transform: translate3d(0, calc(var(--hp, 0) * -110px), 0) scale(calc(1 + var(--hp, 0) * 0.035)); will-change: transform; }
-@media (max-width: 640px) { .hero-cards { transform: translate3d(0, calc(var(--hp, 0) * -40px), 0); } .hero-type { transform: translate3d(0, calc(var(--hp, 0) * 30px), 0); } }
+/* Hero window rim: a thick moulded frame, like a cabin window. --rim grows as you fly through. */
+.fly-rim {
+  box-shadow:
+    0 0 0 var(--rim, 10px) var(--paper-2),
+    0 0 0 calc(var(--rim, 10px) + 1px) color-mix(in srgb, var(--ink) 14%, transparent),
+    0 calc(var(--rim, 10px) * 2.4) calc(var(--rim, 10px) * 5) calc(var(--rim, 10px) * -1) color-mix(in srgb, var(--ink) 30%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent),
+    inset 0 calc(var(--rim, 10px) * 1.6) calc(var(--rim, 10px) * 3) calc(var(--rim, 10px) * -1) rgba(0, 0, 0, 0.35);
+}
