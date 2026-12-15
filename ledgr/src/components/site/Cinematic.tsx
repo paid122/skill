@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, type ReactNode } from "react";
 import { cx } from "@/lib/util";
+import { display } from "@/components/site/displayFont";
 
 /** Deterministic ridge line: a few summed sine octaves, sharpened into peaks. */
 function ridgePath(seed: number, base: number, amp: number, w = 1600, h = 900, steps = 260) {
@@ -85,7 +86,18 @@ const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
  * Scroll sets a target; an animation loop eases toward it (inertia), and styles are
  * written straight to the DOM — so wheel steps and trackpads both feel smooth.
  */
-export function ScrollScene({ lines, after }: { lines: ReactNode[]; after?: ReactNode }) {
+/** The night snowfield photo; the camera pushes slowly toward the peak as --p goes 0 to 1. */
+function NightScene({ src }: { src: string }) {
+  return (
+    <div aria-hidden className="absolute inset-0 overflow-hidden bg-[#07080b]">
+      <img src={src} alt="" className="scene-layer h-full w-full origin-[55%_34%] object-cover object-[50%_45%]" style={{ transform: "scale(calc(1.04 + var(--p, 0) * 0.34))" }} />
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(4,5,8,0.5)_0%,rgba(4,5,8,0.1)_30%,rgba(4,5,8,0.1)_60%,rgba(4,5,8,0.55)_100%)]" />
+      <div className="absolute inset-x-0 bottom-0 h-[22%] bg-gradient-to-b from-transparent to-paper" />
+    </div>
+  );
+}
+
+export function ScrollScene({ lines, after, photo }: { lines: ReactNode[]; after?: ReactNode; photo?: string }) {
   const ref = useRef<HTMLElement>(null);
   const lineRefs = useRef<(HTMLHeadingElement | null)[]>([]);
   const n = lines.length;
@@ -131,11 +143,11 @@ export function ScrollScene({ lines, after }: { lines: ReactNode[]; after?: Reac
     <>
       <section ref={ref} className="relative" style={{ height: `${(n + 1) * 100}vh` }}>
         <div className="sticky top-0 h-[100svh] overflow-hidden">
-          <Landscape />
+          {photo ? <NightScene src={photo} /> : <Landscape />}
           <div className="absolute inset-0 grid place-items-center px-6">
             {lines.map((line, i) => (
               <h2 key={i} ref={(h) => { lineRefs.current[i] = h; }} aria-hidden={i !== 0}
-                className="scene-text col-start-1 row-start-1 max-w-[16ch] text-center text-[44px] font-semibold leading-[1.02] tracking-[-0.045em] text-white will-change-transform sm:text-[72px] lg:text-[104px]"
+                className={photo ? `scene-text ${display.className} col-start-1 row-start-1 max-w-[15ch] text-center text-[7.6vw] font-medium uppercase leading-[1.04] tracking-[-0.045em] text-white will-change-transform sm:text-[4.4vw]` : "scene-text col-start-1 row-start-1 max-w-[16ch] text-center text-[44px] font-semibold leading-[1.02] tracking-[-0.045em] text-white will-change-transform sm:text-[72px] lg:text-[104px]"}
                 style={{ opacity: i === 0 ? 1 : 0 }}>
                 {line}
               </h2>
