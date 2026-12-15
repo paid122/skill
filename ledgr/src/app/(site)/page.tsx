@@ -54,6 +54,23 @@ export default function LandingPage() {
       </section>
 
 
+      {/* ---------------------------------------------------------- Proof */}
+      {/* Real figures from the owner dashboard, typed in by hand: update the numbers and the date together. */}
+      <section className="mx-auto max-w-[1200px] px-5 pb-20 pt-28 sm:px-8">
+        <Reveal>
+          <p className="text-center text-[12px] font-semibold uppercase tracking-[0.22em] text-ink/45">New, and growing</p>
+          <dl className="mx-auto mt-8 grid max-w-4xl gap-10 text-center sm:grid-cols-3">
+            {[["31", "traders signed up"], ["27", "joined in the last 30 days"], ["29", "journals backed up to the cloud"]].map(([n, l]) => (
+              <div key={l}>
+                <dd className={`${display.className} text-[72px] font-black leading-none sm:text-[92px]`}>{n}</dd>
+                <dt className="mt-3 text-[14.5px] text-ink/55">{l}</dt>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-9 text-center text-[12.5px] text-ink/40">From LEDGR&rsquo;s own records on 15 December 2026.</p>
+        </Reveal>
+      </section>
+
       {/* --------------------------------------------------------- Verse */}
       <section className="relative overflow-hidden border-y border-ink/10 px-5 py-32 sm:px-8">
         <div aria-hidden className="dot-grid dot-fade absolute inset-0 -z-10" />
