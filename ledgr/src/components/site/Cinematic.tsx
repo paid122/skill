@@ -147,7 +147,7 @@ export function ScrollScene({ lines, after, photo }: { lines: ReactNode[]; after
           <div className={photo ? "absolute inset-0 grid items-start justify-items-center px-6 pt-[13svh] sm:items-center sm:justify-items-start sm:px-[6vw] sm:pt-0" : "absolute inset-0 grid place-items-center px-6"}>
             {lines.map((line, i) => (
               <h2 key={i} ref={(h) => { lineRefs.current[i] = h; }} aria-hidden={i !== 0}
-                className={photo ? `scene-text ${display.className} col-start-1 row-start-1 max-w-[14ch] text-balance text-center text-[11vw] font-normal leading-[1] tracking-[-0.025em] text-white will-change-transform sm:max-w-[40vw] sm:origin-left sm:text-left sm:text-[5vw]` : "scene-text col-start-1 row-start-1 max-w-[16ch] text-center text-[44px] font-semibold leading-[1.02] tracking-[-0.045em] text-white will-change-transform sm:text-[72px] lg:text-[104px]"}
+                className={photo ? `scene-text ${display.className} col-start-1 row-start-1 max-w-[14ch] text-balance text-center text-[9.4vw] font-black leading-[0.98] tracking-[0] text-white will-change-transform sm:max-w-[40vw] sm:origin-left sm:text-left sm:text-[5vw]` : "scene-text col-start-1 row-start-1 max-w-[16ch] text-center text-[44px] font-semibold leading-[1.02] tracking-[-0.045em] text-white will-change-transform sm:text-[72px] lg:text-[104px]"}
                 style={{ opacity: i === 0 ? 1 : 0 }}>
                 {line}
               </h2>
