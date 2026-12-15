@@ -117,7 +117,7 @@ export function FlyThrough() {
     return () => { alive = false; window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onResize); cancelAnimationFrame(raf); };
   }, []);
 
-  const caps = `${display.className} block font-medium uppercase leading-[1] tracking-[-0.045em] will-change-transform`;
+  const caps = `${display.className} block font-normal leading-[0.95] tracking-[-0.025em] will-change-transform`;
   return (
     <section ref={ref} data-dark-scene className="relative h-[520vh] bg-black">
       <div className="sticky top-0 h-[100svh] overflow-hidden bg-black text-white">
@@ -127,16 +127,16 @@ export function FlyThrough() {
 
         {/* headline, one word either side of the closed journal */}
         <h1 className="pointer-events-none absolute inset-0 text-center">
-          <span ref={l1} className={`${caps} absolute inset-x-0 bottom-[58svh] text-[8.8vw] sm:bottom-[64svh] sm:text-[6.4vw]`}>Discipline</span>
-          <span ref={l2} className={`${caps} absolute inset-x-0 top-[58svh] text-[8.8vw] sm:top-[63svh] sm:text-[6.4vw]`}>over impulse.</span>
+          <span ref={l1} className={`${caps} absolute inset-x-0 bottom-[57svh] text-[15vw] sm:bottom-[62svh] sm:text-[9vw]`}>Discipline</span>
+          <span ref={l2} className={`${caps} absolute inset-x-0 top-[57svh] text-[15vw] sm:top-[61svh] sm:text-[9vw]`}>over <em>impulse.</em></span>
         </h1>
         <p ref={intro} className="pointer-events-none absolute inset-x-6 bottom-[14svh] mx-auto max-w-[27rem] text-center text-[14px] leading-relaxed text-white/65 sm:text-[14.5px]">The free trading journal for the decisions, habits and discipline behind your results.</p>
-        <p ref={mid} aria-hidden className={`${display.className} pointer-events-none absolute inset-x-[6vw] bottom-[15svh] text-center text-[4.4vw] font-normal uppercase tracking-[-0.03em] text-white/85 sm:inset-x-auto sm:bottom-auto sm:left-[6vw] sm:top-[44svh] sm:max-w-[17vw] sm:text-left sm:text-[2vw] sm:leading-[1.15]`} style={{ opacity: 0 }}>Open the record.</p>
+        <p ref={mid} aria-hidden className={`${display.className} pointer-events-none absolute inset-x-[6vw] bottom-[15svh] text-center text-[7vw] font-normal italic tracking-[-0.01em] text-white/85 sm:inset-x-auto sm:bottom-auto sm:left-[6vw] sm:top-[44svh] sm:max-w-[18vw] sm:text-left sm:text-[3vw] sm:leading-[1.05]`} style={{ opacity: 0 }}>Open the record.</p>
 
         {/* the blank page, now the whole screen, with the dashboard on it */}
         <div ref={page} aria-hidden className="pointer-events-none absolute inset-0 bg-[#f7f8fa]" style={{ opacity: 0 }} />
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-[3svh] px-4 pb-[12svh] pt-[calc(64px+3svh)] text-[#0a0a0a]">
-          <p ref={t1} aria-hidden className={`${caps} text-center text-[7.4vw] sm:text-[2.9vw]`} style={{ opacity: 0 }}>Every trade, <br className="sm:hidden" />on the record.</p>
+          <p ref={t1} aria-hidden className={`${caps} text-center text-[11.5vw] sm:text-[4.3vw]`} style={{ opacity: 0 }}>Every trade, <br className="sm:hidden" />on the <em>record.</em></p>
           <div ref={shot} className="w-full max-w-[min(1040px,92svh)] origin-[50%_60%] will-change-transform sm:w-[66vw]" style={{ opacity: 0 }}>
             <div className="overflow-hidden rounded-[14px] border border-black/10 bg-[#0b0b0b] shadow-[0_40px_90px_-30px_rgba(10,14,24,0.55),0_8px_24px_-12px_rgba(10,14,24,0.35)]">
               <div className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
