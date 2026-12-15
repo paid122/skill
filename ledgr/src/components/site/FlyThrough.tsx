@@ -1,6 +1,6 @@
 "use client";
 import { ArrowRight } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { CtaLink } from "@/components/site/CtaLink";
 import { display } from "@/components/site/displayFont";
 
@@ -10,11 +10,32 @@ const FRAMES = 179;
 const PUSH = 121; // first frame of the push into the page
 const src = (i: number) => `/site/fly/f${String(i).padStart(3, "0")}.webp`;
 
+/** What the notes around the dashboard point at, as fractions of the screenshot. */
+const NOTES = [
+  { side: "left", x: 0.2, y: 0.63, title: "Your equity curve", body: "Every closed trade, added up." },
+  { side: "right", x: 0.63, y: 0.72, title: "Every day, graded", body: "Green and red days at a glance." },
+  { side: "left", x: 0.27, y: 0.425, title: "The numbers that matter", body: "Win rate, average win and loss, profit factor." },
+  { side: "right", x: 0.9, y: 0.29, title: "A checklist before you trade", body: "Plan first. Then the session." },
+] as const;
+const BAR = 37; // height of the window's title bar, px
+const STEPS = ["Closed", "Open", "On the record"];
+
+/** A line of the headline whose letters rise into place one after another on load. */
+function Rise({ text, from = 0 }: { text: string; from?: number }) {
+  return (
+    <span className="inline-block overflow-hidden pb-[0.14em] align-bottom [margin-bottom:-0.14em]" aria-hidden>
+      {text.split("").map((ch, i) => (
+        <span key={i} className="hero-rise inline-block whitespace-pre" style={{ animationDelay: `${from + i * 38}ms` }}>{ch}</span>
+      ))}
+    </span>
+  );
+}
+
 /**
  * The hero. A filmed product shot is played by scrolling: a closed black journal opens,
- * its blank page fills the screen, and the page becomes the dashboard. The film is stored
- * as still frames and the frame for the current scroll position is painted on a canvas.
- * Scroll sets a target and an animation loop eases toward it.
+ * its blank page fills the screen, and the page becomes the dashboard, which is then
+ * annotated. The film is stored as still frames and the frame for the current scroll
+ * position is painted on a canvas. Scroll sets a target and an animation loop eases toward it.
  */
 export function FlyThrough() {
   const ref = useRef<HTMLElement>(null);
@@ -28,6 +49,9 @@ export function FlyThrough() {
   const t1 = useRef<HTMLParagraphElement>(null);
   const note = useRef<HTMLParagraphElement>(null);
   const cta = useRef<HTMLDivElement>(null);
+  const notes = useRef<(HTMLDivElement | null)[]>([]);
+  const rail = useRef<HTMLDivElement>(null);
+  const steps = useRef<(HTMLLIElement | null)[]>([]);
 
   useEffect(() => {
     const el = ref.current, cv = canvas.current;
@@ -46,7 +70,7 @@ export function FlyThrough() {
       im.onerror = () => load(i + 4);
       im.src = src(i);
     };
-    const wanted = () => Math.round(clamp01((Math.max(current, 0) - 0.03) / 0.6) * (FRAMES - 1));
+    const wanted = () => Math.round(clamp01((Math.max(current, 0) - 0.03) / 0.5) * (FRAMES - 1));
     const size = () => {
       const r = cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
       cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); drawn = -1;
@@ -72,36 +96,56 @@ export function FlyThrough() {
       const r = el.getBoundingClientRect();
       target = clamp01(-r.top / Math.max(1, r.height - window.innerHeight));
       // the menu bar reads this: white text over the black scene, dark text once the page is white
-      const dark = target < 0.61;
+      const dark = target < 0.51;
       if (dark !== el.hasAttribute("data-dark-scene")) { el.toggleAttribute("data-dark-scene", dark); window.dispatchEvent(new Event("ledgr:scene")); }
     };
     const paint = (p: number) => {
       draw(wanted());
-      const out = smooth(clamp01((p - 0.03) / 0.1));
-      if (l1.current) { l1.current.style.opacity = (1 - out).toFixed(3); l1.current.style.transform = `translate3d(0, ${(-out * 7).toFixed(2)}vh, 0)`; }
-      if (l2.current) { l2.current.style.opacity = (1 - out).toFixed(3); l2.current.style.transform = `translate3d(0, ${(out * 7).toFixed(2)}vh, 0)`; }
+      // the two words pull apart and blur away
+      const out = smooth(clamp01((p - 0.02) / 0.09));
+      const leave = (h: HTMLElement | null, dir: number) => {
+        if (!h) return;
+        h.style.opacity = (1 - out).toFixed(3);
+        h.style.transform = `translate3d(0, ${(dir * out * 9).toFixed(2)}vh, 0) scale(${(1 + out * 0.12).toFixed(4)})`;
+        h.style.letterSpacing = `${(out * 0.18).toFixed(3)}em`;
+        h.style.filter = out > 0.01 ? `blur(${(out * 14).toFixed(1)}px)` : "none";
+      };
+      leave(l1.current, -1); leave(l2.current, 1);
       if (intro.current) intro.current.style.opacity = (1 - out).toFixed(3);
 
       // one line while the journal opens
-      const m = smooth(clamp01((p - 0.17) / 0.05)) * (1 - smooth(clamp01((p - 0.28) / 0.05)));
-      if (mid.current) mid.current.style.opacity = m.toFixed(3);
+      const m = smooth(clamp01((p - 0.14) / 0.04)) * (1 - smooth(clamp01((p - 0.23) / 0.04)));
+      if (mid.current) { mid.current.style.opacity = m.toFixed(3); mid.current.style.transform = `translate3d(${((1 - m) * -24).toFixed(1)}px, 0, 0)`; }
 
-      // the page fills the screen, then the dashboard is on it
-      const w = smooth(clamp01((p - 0.6) / 0.05));
+      // the page fills the screen, then the dashboard rises off it
+      const w = smooth(clamp01((p - 0.5) / 0.045));
       if (page.current) page.current.style.opacity = w.toFixed(3);
-      const d = smooth(clamp01((p - 0.66) / 0.16));
-      if (shot.current) { shot.current.style.opacity = d.toFixed(3); shot.current.style.transform = `translate3d(0, ${((1 - d) * 7).toFixed(2)}vh, 0) scale(${(0.94 + 0.06 * d).toFixed(4)})`; }
-      const a = smooth(clamp01((p - 0.7) / 0.1));
-      if (t1.current) { t1.current.style.opacity = a.toFixed(3); t1.current.style.transform = `translate3d(0, ${((1 - a) * 22).toFixed(1)}px, 0)`; }
-      if (note.current) note.current.style.opacity = smooth(clamp01((p - 0.8) / 0.06)).toFixed(3);
+      const d = smooth(clamp01((p - 0.56) / 0.14));
+      if (shot.current) { shot.current.style.opacity = clamp01(d * 2.2).toFixed(3); shot.current.style.transform = `perspective(1600px) translate3d(0, ${((1 - d) * 16).toFixed(2)}vh, 0) rotateX(${((1 - d) * 34).toFixed(2)}deg) scale(${(0.86 + 0.14 * d).toFixed(4)})`; }
+      const a = smooth(clamp01((p - 0.6) / 0.08));
+      if (t1.current) { t1.current.style.opacity = a.toFixed(3); t1.current.style.transform = `translate3d(0, ${((1 - a) * 26).toFixed(1)}px, 0)`; t1.current.style.letterSpacing = `${((1 - a) * 0.08).toFixed(3)}em`; }
+
+      // notes draw themselves around it, one at a time
+      notes.current.forEach((n, i) => {
+        if (!n) return;
+        const k = smooth(clamp01((p - (0.72 + i * 0.055)) / 0.05));
+        n.style.setProperty("--k", k.toFixed(3));
+      });
+      if (note.current) note.current.style.opacity = smooth(clamp01((p - 0.72) / 0.05)).toFixed(3);
+
       if (cta.current) {
         // out while the page turns white, back in dark on white
-        const o = p < 0.6 ? 1 - smooth(clamp01((p - 0.5) / 0.08)) : smooth(clamp01((p - 0.74) / 0.08));
+        const o = p < 0.5 ? 1 - smooth(clamp01((p - 0.42) / 0.07)) : smooth(clamp01((p - 0.66) / 0.07));
         cta.current.style.opacity = o.toFixed(3);
         cta.current.style.pointerEvents = o > 0.5 ? "auto" : "none";
-        cta.current.style.setProperty("--cb", p < 0.6 ? "#ffffff" : "#0a0a0a");
-        cta.current.style.setProperty("--cf", p < 0.6 ? "#0a0a0a" : "#ffffff");
+        cta.current.style.setProperty("--cb", p < 0.5 ? "#ffffff" : "#0a0a0a");
+        cta.current.style.setProperty("--cf", p < 0.5 ? "#0a0a0a" : "#ffffff");
       }
+
+      // chapter marks down the right edge
+      if (rail.current) { rail.current.style.setProperty("--p", clamp01(p / 0.66).toFixed(4)); rail.current.style.opacity = (1 - smooth(clamp01((p - 0.66) / 0.05))).toFixed(3); }
+      const at = p < 0.13 ? 0 : p < 0.52 ? 1 : 2;
+      steps.current.forEach((s, i) => { if (s) s.style.opacity = i === at ? "1" : "0.38"; });
     };
     const tick = () => {
       const next = reduce ? target : current < 0 ? target : current + (target - current) * 0.1;
@@ -117,27 +161,29 @@ export function FlyThrough() {
     return () => { alive = false; window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onResize); cancelAnimationFrame(raf); };
   }, []);
 
-  const caps = `${display.className} block font-black leading-[0.95] tracking-[0] will-change-transform [&_em]:not-italic`;
+  const caps = `${display.className} block font-black leading-[0.95] tracking-[0] will-change-transform`;
   return (
-    <section ref={ref} data-dark-scene className="relative h-[520vh] bg-black">
+    <section ref={ref} data-dark-scene className="relative h-[640vh] bg-black">
       <div className="sticky top-0 h-[100svh] overflow-hidden bg-black text-white">
         {/* the film: first frame as a plain image so there is something before the script runs */}
-        <img src={src(0)} alt="" width={1600} height={900} className="absolute inset-0 h-full w-full object-contain sm:object-cover" />
-        <canvas ref={canvas} aria-hidden className="absolute inset-0 h-full w-full" />
+        <div className="hero-ignite absolute inset-0">
+          <img src={src(0)} alt="" width={1600} height={900} className="absolute inset-0 h-full w-full object-contain sm:object-cover" />
+          <canvas ref={canvas} aria-hidden className="absolute inset-0 h-full w-full" />
+        </div>
 
         {/* headline, one word either side of the closed journal */}
-        <h1 className="pointer-events-none absolute inset-0 text-center">
-          <span ref={l1} className={`${caps} absolute inset-x-0 bottom-[57svh] text-[13.5vw] sm:bottom-[62svh] sm:text-[9vw]`}>Discipline</span>
-          <span ref={l2} className={`${caps} absolute inset-x-0 top-[57svh] text-[13.5vw] sm:top-[61svh] sm:text-[9vw]`}>over impulse.</span>
+        <h1 className="pointer-events-none absolute inset-0 text-center" aria-label="Discipline over impulse.">
+          <span ref={l1} className={`${caps} absolute inset-x-0 bottom-[57svh] text-[13.5vw] sm:bottom-[62svh] sm:text-[9vw]`}><Rise text="Discipline" from={250} /></span>
+          <span ref={l2} className={`${caps} absolute inset-x-0 top-[57svh] text-[13.5vw] sm:top-[61svh] sm:text-[9vw]`}><Rise text="over impulse." from={640} /></span>
         </h1>
-        <p ref={intro} className="pointer-events-none absolute inset-x-6 bottom-[14svh] mx-auto max-w-[27rem] text-center text-[14px] leading-relaxed text-white/65 sm:text-[14.5px]">The free trading journal for the decisions, habits and discipline behind your results.</p>
+        <p ref={intro} className="pointer-events-none absolute inset-x-6 bottom-[14svh] mx-auto max-w-[27rem] text-center text-[14px] leading-relaxed text-white/65 sm:text-[14.5px]"><span className="hero-late block">The free trading journal for the decisions, habits and discipline behind your results.</span></p>
         <p ref={mid} aria-hidden className={`${display.className} pointer-events-none absolute inset-x-[6vw] bottom-[15svh] text-center text-[7vw] font-black tracking-[0] text-white/90 sm:inset-x-auto sm:bottom-auto sm:left-[6vw] sm:top-[44svh] sm:max-w-[18vw] sm:text-left sm:text-[3vw] sm:leading-[1.05]`} style={{ opacity: 0 }}>Open the record.</p>
 
         {/* the blank page, now the whole screen, with the dashboard on it */}
         <div ref={page} aria-hidden className="pointer-events-none absolute inset-0 bg-[#f7f8fa]" style={{ opacity: 0 }} />
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-[3svh] px-4 pb-[12svh] pt-[calc(64px+3svh)] text-[#0a0a0a]">
           <p ref={t1} aria-hidden className={`${caps} text-center text-[11.5vw] sm:text-[4.3vw]`} style={{ opacity: 0 }}>Every trade, <br className="sm:hidden" />on the record.</p>
-          <div ref={shot} className="w-full max-w-[min(1040px,92svh)] origin-[50%_60%] will-change-transform sm:w-[66vw]" style={{ opacity: 0 }}>
+          <div ref={shot} className="relative w-full max-w-[min(1040px,92svh)] origin-[50%_100%] will-change-transform sm:w-[58vw]" style={{ opacity: 0 }}>
             <div className="overflow-hidden rounded-[14px] border border-black/10 bg-[#0b0b0b] shadow-[0_40px_90px_-30px_rgba(10,14,24,0.55),0_8px_24px_-12px_rgba(10,14,24,0.35)]">
               <div className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-white/15" /><span className="h-2.5 w-2.5 rounded-full bg-white/15" /><span className="h-2.5 w-2.5 rounded-full bg-white/15" />
@@ -145,12 +191,39 @@ export function FlyThrough() {
               </div>
               <img src="/site/dashboard.png" alt="The LEDGR dashboard with simulated sample records" width={1440} height={900} className="block h-auto w-full" />
             </div>
+            {/* notes around the window: a pin on the screenshot, a hairline, and a label in the margin */}
+            {NOTES.map((n, i) => {
+              const left = n.side === "left";
+              const top = `calc(${BAR}px + (100% - ${BAR}px) * ${n.y})`;
+              return (
+                <div key={i} ref={(e) => { notes.current[i] = e; }} aria-hidden className="absolute inset-0 hidden lg:block" style={{ "--k": 0 } as CSSProperties}>
+                  <span className="absolute h-[9px] w-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white ring-[3px] ring-[#0a0a0a]/85" style={{ top, left: `${n.x * 100}%`, opacity: "var(--k)", transform: "translate(-50%,-50%) scale(calc(0.4 + var(--k) * 0.6))" }} />
+                  <span className="absolute h-px bg-[#0a0a0a]/45" style={left
+                    ? { top, left: "-3.2vw", width: `calc(3.2vw + ${n.x * 100}%)`, transformOrigin: "100% 50%", transform: "scaleX(var(--k))" }
+                    : { top, left: `${n.x * 100}%`, width: `calc(3.2vw + ${(1 - n.x) * 100}%)`, transformOrigin: "0% 50%", transform: "scaleX(var(--k))" }} />
+                  <span className={`absolute w-[15vw] max-w-[230px] -translate-y-1/2 ${left ? "text-right" : "text-left"}`} style={{ top, ...(left ? { right: "calc(100% + 3.2vw + 12px)" } : { left: "calc(100% + 3.2vw + 12px)" }), opacity: "var(--k)" }}>
+                    <span className="block text-[14px] font-semibold leading-tight text-[#0a0a0a]">{n.title}</span>
+                    <span className="mt-1 block text-[12.5px] leading-snug text-[#0a0a0a]/55">{n.body}</span>
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </div>
         <p ref={note} className="pointer-events-none absolute inset-x-0 bottom-[1.6svh] text-center text-[11.5px] text-black/55" style={{ opacity: 0 }}>The real dashboard, shown with simulated sample records</p>
 
-        <div ref={cta} className="absolute inset-x-0 bottom-[4.5svh] flex justify-center" style={{ "--cb": "#ffffff", "--cf": "#0a0a0a" } as React.CSSProperties}>
-          <CtaLink className="group inline-flex h-[46px] items-center gap-2 rounded-full bg-[var(--cb)] px-6 text-[12px] font-medium uppercase tracking-[0.2em] text-[var(--cf)] shadow-[0_14px_30px_-12px_rgba(0,0,0,0.5)] transition-transform hover:scale-[1.03]">Start your journal<ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" /></CtaLink>
+        {/* chapter marks; the blend flips them to black once the page is white */}
+        <div ref={rail} aria-hidden className="pointer-events-none absolute bottom-[4.5svh] right-[2.4vw] hidden items-center gap-4 text-white mix-blend-difference lg:flex" style={{ "--p": 0 } as CSSProperties}>
+          <ol className="space-y-3 text-right text-[10.5px] font-medium uppercase tracking-[0.22em]">
+            {STEPS.map((s, i) => <li key={s} ref={(e) => { steps.current[i] = e; }} className="transition-opacity duration-300" style={{ opacity: i === 0 ? 1 : 0.38 }}><span className="mr-2 tabular-nums opacity-60">0{i + 1}</span>{s}</li>)}
+          </ol>
+          <span className="relative block h-[92px] w-px bg-white/25"><span className="absolute inset-x-0 top-0 h-full origin-top bg-white" style={{ transform: "scaleY(var(--p))" }} /></span>
+        </div>
+
+        <div ref={cta} className="absolute inset-x-0 bottom-[4.5svh] flex justify-center" style={{ "--cb": "#ffffff", "--cf": "#0a0a0a" } as CSSProperties}>
+          <div className="hero-late">
+            <CtaLink className="group inline-flex h-[46px] items-center gap-2 rounded-full bg-[var(--cb)] px-6 text-[12px] font-medium uppercase tracking-[0.2em] text-[var(--cf)] shadow-[0_14px_30px_-12px_rgba(0,0,0,0.5)] transition-transform hover:scale-[1.03]">Start your journal<ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" /></CtaLink>
+          </div>
         </div>
       </div>
     </section>

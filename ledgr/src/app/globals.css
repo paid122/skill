@@ -432,3 +432,12 @@ select.input {
 .cursor-ripple { position: fixed; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 9999px; border: 1.5px solid #fff; animation: cursor-ripple .55s cubic-bezier(.2,.8,.2,1) forwards; }
 @keyframes cursor-ripple { from { transform: scale(1); opacity: .9; } to { transform: scale(7); opacity: 0; } }
 
+
+/* Hero load-in: letters rise, the film lights up, the small print follows. */
+@keyframes hero-rise { from { transform: translateY(108%); } to { transform: none; } }
+@keyframes hero-ignite { from { opacity: 0; filter: brightness(0.4); } to { opacity: 1; filter: none; } }
+@keyframes hero-late { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.hero-rise { animation: hero-rise 0.95s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.hero-ignite { animation: hero-ignite 1.6s ease-out both; }
+.hero-late { animation: hero-late 0.9s ease-out 1.25s both; }
+@media (prefers-reduced-motion: reduce) { .hero-rise, .hero-ignite, .hero-late { animation: none; } }
