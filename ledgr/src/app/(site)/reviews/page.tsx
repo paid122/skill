@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AuthButton, AuthError, AuthField } from "@/components/site/AuthBits";
 import { Mark } from "@/components/site/Mark";
+import { display } from "@/components/site/displayFont";
 import { Reveal } from "@/components/site/SiteChrome";
 import { supabase, supabaseConfigured, useSession } from "@/lib/supabase";
 import { cx, fmtDate } from "@/lib/util";
@@ -44,7 +45,7 @@ export default function ReviewsPage() {
         <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.06]" style={{ backgroundImage: "radial-gradient(currentColor 1px, transparent 1px)", backgroundSize: "26px 26px", maskImage: "radial-gradient(ellipse at 50% 20%, black, transparent 65%)" }} />
         <Reveal className="relative mx-auto max-w-3xl text-center">
           <p className="mx-auto mb-7 inline-flex items-center gap-2 rounded-full border border-ink/15 bg-paper/70 px-3 py-1 text-[12.5px] text-ink/70 backdrop-blur"><Stars n={5} size={12} /> Reviews</p>
-          <h1 className="text-[48px] font-semibold leading-[0.98] tracking-[-0.05em] sm:text-[80px]">What traders say about <Mark>LEDGR</Mark>.</h1>
+          <h1 className={`${display.className} text-[52px] font-black leading-[0.95] tracking-[0] sm:text-[88px]`}>What traders say about <Mark>LEDGR</Mark>.</h1>
           <p className="mx-auto mt-7 max-w-[34rem] text-[17px] leading-relaxed text-ink/60 sm:text-[19px]">Written by people who use LEDGR. Every review comes from a signed-in account and is checked before it appears. We never write or edit them.</p>
         </Reveal>
         <Reveal delay={150} className="relative mx-auto mt-10 flex max-w-2xl flex-wrap justify-center gap-2.5">

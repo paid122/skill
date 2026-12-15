@@ -2,6 +2,7 @@ import { ArrowRight, Ban, BookOpen, CalendarCheck, FileCheck, Megaphone, PenTool
 import type { Metadata } from "next";
 import { Magnetic } from "@/components/site/Interactive";
 import { Mark } from "@/components/site/Mark";
+import { display } from "@/components/site/displayFont";
 import { Reveal, SectionHeading } from "@/components/site/SiteChrome";
 import { SignupForm } from "@/components/site/SignupForm";
 
@@ -53,7 +54,7 @@ export default function AffiliatesPage() {
             <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60" style={{ background: GLOW }} /><span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: GLOW }} /></span>
             Applications open · terms coming soon
           </p>
-          <h1 className="text-[48px] font-semibold leading-[0.98] tracking-[-0.05em] sm:text-[80px]">Share LEDGR. <Mark>Grow</Mark> together.</h1>
+          <h1 className={`${display.className} text-[52px] font-black leading-[0.95] tracking-[0] sm:text-[88px]`}>Share LEDGR. <Mark>Grow</Mark> together.</h1>
           <p className="mx-auto mt-7 max-w-[34rem] text-[17px] leading-relaxed text-ink/60 sm:text-[19px]">An affiliate programme for educators, creators and communities who care about disciplined, reflective trading.</p>
           <div className="mt-10 flex flex-wrap justify-center gap-3">
             <Magnetic><a href="#apply" className="inline-flex h-[56px] items-center gap-2 rounded-full bg-ink px-8 text-[16px] font-medium text-paper transition-transform hover:scale-[1.03]" style={{ boxShadow: `0 18px 50px -16px ${GLOW}` }}>Apply now <ArrowRight size={16} /></a></Magnetic>

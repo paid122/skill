@@ -221,7 +221,7 @@ export function FlyThrough() {
 
   const caps = `${display.className} block font-black leading-[0.95] tracking-[0] will-change-transform`;
   return (
-    <section ref={ref} data-dark-scene className="relative h-[640vh] bg-black">
+    <section ref={ref} data-dark-scene className="relative h-[430vh] bg-black sm:h-[640vh]">
       {/* a question before the lights come up */}
       <div aria-hidden className="hero-veil pointer-events-none fixed inset-0 z-[80] grid place-items-center bg-black px-6 text-center text-white">
         <div>
