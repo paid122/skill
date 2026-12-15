@@ -27,7 +27,7 @@ function Rise({ text, from = 0, tone = "" }: { text: string; from?: number; tone
   return (
     <span className="inline-block overflow-hidden pb-[0.14em] align-bottom [margin-bottom:-0.14em]" aria-hidden>
       {text.split("").map((ch, i) => (
-        <span key={i} className={`hero-rise inline-block whitespace-pre ${tone}`} style={{ animationDelay: `${from + i * 38}ms` }}>{ch}</span>
+        <span key={i} className={`hero-rise inline-block whitespace-pre ${tone}`} style={{ animationDelay: `calc(var(--intro, 2200ms) + ${from + i * 38}ms)` }}>{ch}</span>
       ))}
     </span>
   );
@@ -216,13 +216,14 @@ export function FlyThrough() {
     }
     window.addEventListener("pointermove", onMove, { passive: true });
     window.addEventListener("resize", onResize);
-    return () => { alive = false; cleanups.forEach((f) => f()); window.removeEventListener("pointermove", onMove); window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onResize); cancelAnimationFrame(raf); };
+    return () => { alive = false; document.documentElement.dataset.intro = "seen"; cleanups.forEach((f) => f()); window.removeEventListener("pointermove", onMove); window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onResize); cancelAnimationFrame(raf); };
   }, []);
 
   const caps = `${display.className} block font-black leading-[0.95] tracking-[0] will-change-transform`;
   return (
     <section ref={ref} data-dark-scene className="relative h-[430vh] bg-black sm:h-[640vh]">
-      {/* a question before the lights come up */}
+      {/* a question before the lights come up, once per visit: this runs before first paint so a returning tab never sees it */}
+      <script dangerouslySetInnerHTML={{ __html: "try{if(sessionStorage.getItem('ledgr-intro'))document.documentElement.dataset.intro='seen';else sessionStorage.setItem('ledgr-intro','1')}catch(e){}" }} />
       <div aria-hidden className="hero-veil pointer-events-none fixed inset-0 z-[80] grid place-items-center bg-black px-6 text-center text-white">
         <div>
           <p className="hero-q1 text-[15px] uppercase tracking-[0.28em] text-white/55 sm:text-[17px]">Why did your last trade lose?</p>
@@ -242,8 +243,8 @@ export function FlyThrough() {
 
         {/* headline, one word either side of the closed journal */}
         <h1 className="pointer-events-none absolute inset-0 text-center" aria-label="Discipline over impulse.">
-          <span ref={l1} className={`${caps} absolute inset-x-0 bottom-[57svh] text-[10.5vw] uppercase sm:bottom-[62svh] sm:text-[7vw]`}><Rise text="Discipline" from={2450} tone="lux" /></span>
-          <span ref={l2} className={`${caps} absolute inset-x-0 top-[57svh] text-[10.5vw] uppercase sm:top-[61svh] sm:text-[7vw]`}><Rise text="over impulse." from={2840} tone="lux" /></span>
+          <span ref={l1} className={`${caps} absolute inset-x-0 bottom-[57svh] text-[10.5vw] uppercase sm:bottom-[62svh] sm:text-[7vw]`}><Rise text="Discipline" from={250} tone="lux" /></span>
+          <span ref={l2} className={`${caps} absolute inset-x-0 top-[57svh] text-[10.5vw] uppercase sm:top-[61svh] sm:text-[7vw]`}><Rise text="over impulse." from={640} tone="lux" /></span>
         </h1>
         <p ref={intro} className="pointer-events-none absolute inset-x-6 bottom-[14svh] mx-auto max-w-[27rem] text-center text-[14px] leading-relaxed text-white/65 sm:text-[14.5px]"><span className="hero-late block">The free trading journal for the decisions, habits and discipline behind your results.</span></p>
         <p ref={mid} aria-hidden className={`${display.className} pointer-events-none absolute inset-x-[6vw] bottom-[15svh] text-center text-[7vw] font-black tracking-[0] lux sm:inset-x-auto sm:bottom-auto sm:left-[6vw] sm:top-[44svh] sm:max-w-[18vw] sm:text-left sm:text-[3vw] sm:leading-[1.05]`} style={{ opacity: 0 }}>Open the record.</p>

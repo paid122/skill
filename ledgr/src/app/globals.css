@@ -440,8 +440,10 @@ select.input {
 @keyframes hero-ignite { from { opacity: 0; filter: brightness(0.4); } to { opacity: 1; filter: none; } }
 @keyframes hero-late { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .hero-rise { animation: hero-rise 0.95s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.hero-ignite { animation: hero-ignite 1.6s ease-out 2.1s both; }
-.hero-late { animation: hero-late 0.9s ease-out 3.45s both; }
+.hero-ignite { animation: hero-ignite 1.6s ease-out calc(var(--intro, 2200ms) - 100ms) both; }
+.hero-late { animation: hero-late 0.9s ease-out calc(var(--intro, 2200ms) + 1250ms) both; }
+:root[data-intro="seen"] { --intro: 100ms; }
+:root[data-intro="seen"] .hero-veil { display: none; }
 @keyframes hero-veil { to { opacity: 0; visibility: hidden; } }
 @keyframes hero-q { from { opacity: 0; transform: translateY(14px); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
 .hero-veil { animation: hero-veil 0.7s ease-in 2.2s both; }

@@ -54,7 +54,7 @@ const AI_POINTS: [typeof ScanSearch, string, string][] = [
 export function MatrixxSection() {
   return (
     <div className="relative overflow-hidden rounded-[40px] bg-ink px-6 py-16 text-paper sm:px-12 sm:py-20">
-      <div aria-hidden className="pointer-events-none absolute -left-32 top-1/3 h-[460px] w-[460px] rounded-full opacity-25 blur-[110px]" style={{ background: MX }} />
+      <div aria-hidden className="pointer-events-none absolute -left-32 top-1/3 h-[460px] w-[460px] rounded-full opacity-[0.09] blur-[110px]" style={{ background: "currentColor" }} />
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: "linear-gradient(currentColor 1px, transparent 1px), linear-gradient(90deg, currentColor 1px, transparent 1px)", backgroundSize: "44px 44px", maskImage: "radial-gradient(ellipse at 20% 40%, black, transparent 70%)" }} />
       <div className="relative grid items-center gap-14 lg:grid-cols-[1fr_1.05fr]">
         <div>
@@ -66,14 +66,14 @@ export function MatrixxSection() {
           <ul className="mt-10 grid gap-5 sm:grid-cols-2">
             {AI_POINTS.map(([Icon, t, b], i) => (
               <Reveal as="li" key={t} delay={i * 70}>
-                <span className="grid h-9 w-9 place-items-center rounded-xl" style={{ background: `${MX}26`, color: MX }}><Icon size={17} /></span>
+                <span className="grid h-9 w-9 place-items-center rounded-xl" style={{ background: "color-mix(in srgb, currentColor 10%, transparent)" }}><Icon size={17} /></span>
                 <p className="mt-3 text-[15.5px] font-semibold">{t}</p>
                 <p className="mt-1 text-[14px] leading-relaxed text-paper/55">{b}</p>
               </Reveal>
             ))}
           </ul>
           <Reveal delay={200} className="mt-10 flex flex-wrap items-center gap-3">
-            <Magnetic><Link href="/pricing" className="inline-flex h-[52px] items-center gap-2 rounded-full bg-paper px-7 text-[15px] font-medium text-ink transition-transform hover:scale-[1.03]" style={{ boxShadow: `0 16px 44px -14px ${MX}` }}>Get {PLUS.name} · ${PLUS.priceUsd} <ArrowRight size={16} /></Link></Magnetic>
+            <Magnetic><Link href="/pricing" className="inline-flex h-[52px] items-center gap-2 rounded-full bg-paper px-7 text-[15px] font-medium text-ink transition-transform hover:scale-[1.03]">Get {PLUS.name} · ${PLUS.priceUsd} <ArrowRight size={16} /></Link></Magnetic>
             <span className="text-[13px] text-paper/50">or use a free MatrixX account</span>
           </Reveal>
         </div>
@@ -93,7 +93,7 @@ export function MatrixxSection() {
             </div>
             <div className="mt-6 flex items-center justify-between border-t border-paper/10 pt-4 text-[12px] text-paper/40">
               <span>From your own records · not financial advice</span>
-              <span className="inline-flex items-center gap-1.5" style={{ color: MX }}><Sparkles size={13} /> Saved to the trade</span>
+              <span className="inline-flex items-center gap-1.5 opacity-80"><Sparkles size={13} /> Saved to the trade</span>
             </div>
           </div>
         </Reveal>
