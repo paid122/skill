@@ -10,6 +10,7 @@ import { display } from "@/components/site/displayFont";
 import { MatrixxSection } from "@/components/site/HomeExtras";
 import { Magnetic, ScrollStory, type StoryStep } from "@/components/site/Interactive";
 import { Reveal, SectionHeading } from "@/components/site/SiteChrome";
+import { siteStats } from "@/lib/siteStats";
 
 export const metadata: Metadata = {
   title: "Ledgr — Discipline over impulse",
@@ -25,6 +26,34 @@ const STORY: StoryStep[] = [
 ];
 
 
+
+// The homepage is rebuilt at most once an hour, so the figures below stay current without a database call per visit.
+export const revalidate = 3600;
+
+/** Real totals from LEDGR's own records. If the server can't read them, the last figures typed in by hand are shown with their date. */
+async function Proof() {
+  const live = await siteStats();
+  const s = live ?? { users: 31, joined30: 27, journals: 29, trades: null };
+  const fmt = (n: number) => n.toLocaleString("en-US");
+  const rows: [string, string][] = [[fmt(s.users), "traders signed up"], [fmt(s.joined30), "joined in the last 30 days"], [fmt(s.journals), "journals backed up to the cloud"]];
+  if (s.trades && s.trades > 0) rows.push([fmt(s.trades), "trades logged"]);
+  return (
+    <section className="mx-auto max-w-[1200px] px-5 pb-20 pt-28 sm:px-8">
+      <Reveal>
+        <p className="text-center text-[12px] font-semibold uppercase tracking-[0.22em] text-ink/45">New, and growing</p>
+        <dl className={`mx-auto mt-8 grid gap-10 text-center ${rows.length === 4 ? "max-w-5xl grid-cols-2 lg:grid-cols-4" : "max-w-4xl sm:grid-cols-3"}`}>
+          {rows.map(([n, l]) => (
+            <div key={l}>
+              <dd className={`${display.className} text-[64px] font-black leading-none sm:text-[92px]`}>{n}</dd>
+              <dt className="mt-3 text-[14.5px] text-ink/55">{l}</dt>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-9 text-center text-[12.5px] text-ink/40">{live ? "From LEDGR\u2019s own records, refreshed every hour." : "From LEDGR\u2019s own records on 15 December 2026."}</p>
+      </Reveal>
+    </section>
+  );
+}
 
 export default function LandingPage() {
   return (
@@ -55,21 +84,7 @@ export default function LandingPage() {
 
 
       {/* ---------------------------------------------------------- Proof */}
-      {/* Real figures from the owner dashboard, typed in by hand: update the numbers and the date together. */}
-      <section className="mx-auto max-w-[1200px] px-5 pb-20 pt-28 sm:px-8">
-        <Reveal>
-          <p className="text-center text-[12px] font-semibold uppercase tracking-[0.22em] text-ink/45">New, and growing</p>
-          <dl className="mx-auto mt-8 grid max-w-4xl gap-10 text-center sm:grid-cols-3">
-            {[["31", "traders signed up"], ["27", "joined in the last 30 days"], ["29", "journals backed up to the cloud"]].map(([n, l]) => (
-              <div key={l}>
-                <dd className={`${display.className} text-[72px] font-black leading-none sm:text-[92px]`}>{n}</dd>
-                <dt className="mt-3 text-[14.5px] text-ink/55">{l}</dt>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-9 text-center text-[12.5px] text-ink/40">From LEDGR&rsquo;s own records on 15 December 2026.</p>
-        </Reveal>
-      </section>
+      <Proof />
 
       {/* --------------------------------------------------------- Verse */}
       <section className="relative overflow-hidden border-y border-ink/10 px-5 py-32 sm:px-8">
