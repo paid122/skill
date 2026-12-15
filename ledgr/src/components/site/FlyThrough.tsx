@@ -104,7 +104,7 @@ export function FlyThrough() {
       const r = el.getBoundingClientRect();
       target = clamp01(-r.top / Math.max(1, r.height - window.innerHeight));
       // the menu bar reads this: white text over the black scene, dark text once the page is white
-      const dark = target < 0.51;
+      const dark = target < 0.465;
       if (dark !== el.hasAttribute("data-dark-scene")) { el.toggleAttribute("data-dark-scene", dark); window.dispatchEvent(new Event("ledgr:scene")); }
     };
     const paint = (p: number) => {
