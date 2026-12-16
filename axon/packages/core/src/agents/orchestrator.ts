@@ -43,7 +43,8 @@ export function aggregate(signals: AgentSignal[]): { score: number; conflict: st
 /** Builds entry/stop/target from the 1h ATR: stop 1.5 ATR away, target 3 ATR (2R). */
 function levelsFor(inp: AgentInputs, dir: 1 | -1): { entry: Decimal; stop: Decimal; target: Decimal } | null {
     const bars = toDBars(inp.bars['1h'] ?? []);
-    const a = atr(bars, 14)[bars.length - 1];
+    // Rounded to 6 significant digits so levels are readable prices, not 40-digit decimals.
+    const a = atr(bars, 14)[bars.length - 1]?.toSignificantDigits(6);
     if (!bars.length || !a || a.isZero()) return null;
     const entry = bars[bars.length - 1].c;
     return { entry, stop: entry.minus(a.times('1.5').times(dir)), target: entry.plus(a.times(3).times(dir)) };

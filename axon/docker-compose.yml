@@ -1,0 +1,30 @@
+# Local infrastructure for AXON: PostgreSQL 16 with TimescaleDB + pgvector, and Redis 7 for pub/sub.
+#   docker compose up -d
+#   DATABASE_URL=postgres://axon:axon@127.0.0.1:5432/axon REDIS_URL=redis://127.0.0.1:6379 npm run start -w @axon/server
+# The server creates its schema on boot. Both services are optional: without them AXON runs with volatile
+# in-memory persistence and an in-process bus, and says so in /api/bootstrap.
+services:
+  postgres:
+    image: timescale/timescaledb-ha:pg16
+    environment:
+      POSTGRES_USER: axon
+      POSTGRES_PASSWORD: axon
+      POSTGRES_DB: axon
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["axon-pg:/home/postgres/pgdata"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U axon -d axon"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+volumes:
+  axon-pg:

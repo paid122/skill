@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #0A0D12;
+  --color-panel: #141822;
+  --color-panel2: #10141c;
+  --color-line: #1E2638;
+  --color-up: #00E676;
+  --color-down: #FF1744;
+  --color-amber: #FF9F1C;
+  --color-text: #C9D1E0;
+  --color-dim: #6B7689;
+  --color-info: #4DA3FF;
+  --color-warn: #FFD23F;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+html, body { height: 100%; margin: 0; overflow: hidden; background: #0A0D12; color: #C9D1E0; }
+body { font-family: var(--font-mono); font-size: 11px; line-height: 1.35; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #1E2638 transparent; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { background: #1E2638; }
+button { font: inherit; color: inherit; cursor: pointer; }
+input, select { font: inherit; color: inherit; background: #0A0D12; border: 1px solid #1E2638; padding: 2px 4px; min-width: 0; outline: none; border-radius: 0; }
+input:focus, select:focus { border-color: #FF9F1C; }
+table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+th { font-weight: 400; color: #6B7689; text-align: right; position: sticky; top: 0; background: #141822; z-index: 1; white-space: nowrap; }
+th, td { padding: 1px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; height: 18px; }
+td { text-align: right; }
+th.l, td.l { text-align: left; }
+tbody tr:hover { background: #1a2030; }
+.btn { border: 1px solid #1E2638; background: #10141c; padding: 1px 6px; height: 18px; line-height: 14px; white-space: nowrap; }
+.btn:hover { border-color: #6B7689; }
+.btn.on { border-color: #FF9F1C; color: #FF9F1C; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.up { color: #00E676; } .down { color: #FF1744; } .dim { color: #6B7689; } .amber { color: #FF9F1C; } .warn { color: #FFD23F; }
+.badge { display: inline-block; border: 1px solid currentColor; padding: 0 4px; height: 15px; line-height: 13px; font-size: 10px; white-space: nowrap; }
+@keyframes toast-in { from { transform: translateX(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
