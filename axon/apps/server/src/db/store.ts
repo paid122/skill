@@ -8,7 +8,7 @@ import {
 import { errMsg, log } from '../log';
 import { migrate, type DbCapabilities } from './migrate';
 
-export interface PersistedDesk { mode: ExecutionMode; desk: DeskState; circuit: CircuitState; limits: RiskLimits; savedAt: number }
+export interface PersistedDesk { mode: ExecutionMode; desk: DeskState; circuit: CircuitState; limits: RiskLimits; /** Operator's automation switch; absent in states saved by older versions. */ autoTrade?: boolean; savedAt: number }
 export interface StoreInfo { db: 'postgres' | 'memory'; durable: boolean; vector: 'pgvector' | 'array' | 'memory'; timescale: boolean }
 
 export interface Store {

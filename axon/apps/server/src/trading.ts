@@ -71,7 +71,8 @@ export class Trading {
                 this.net.clear();
             }
         } catch (e) { log.error('could not restore recent trading history', { error: errMsg(e) }); }
-        state.autoTrade = cfg.autoTrade;
+        // The operator's last choice survives a restart; AXON_AUTOTRADE is only the default before anything is saved.
+        state.autoTrade = sameMode && typeof persisted!.autoTrade === 'boolean' ? persisted!.autoTrade : cfg.autoTrade;
 
         this.audit('MODE_RESOLVED', 'system', `Execution mode ${res.mode}. ${res.reasons.join(' ')}`, { requested: cfg.executionMode ?? null, restoredLedger: !!sameMode, startingEquity: equity });
         log.info('execution mode resolved', { mode: res.mode, reasons: res.reasons, restoredLedger: !!sameMode });
@@ -166,7 +167,7 @@ export class Trading {
         this.saveTimer.unref?.();
     }
     async save() {
-        try { await this.store.saveDesk({ mode: this.mode, desk: this.desk.toState(), circuit: { ...this.desk.risk.getCircuit() }, limits: { ...this.desk.risk.getLimits() }, savedAt: Date.now() }); }
+        try { await this.store.saveDesk({ mode: this.mode, desk: this.desk.toState(), circuit: { ...this.desk.risk.getCircuit() }, limits: { ...this.desk.risk.getLimits() }, autoTrade: this.state.autoTrade, savedAt: Date.now() }); }
         catch (e) { log.throttled('error', 'desk:save', 10_000, 'could not persist desk state', { error: errMsg(e) }); }
     }
     async stop() {

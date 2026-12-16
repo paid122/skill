@@ -62,7 +62,7 @@ export class Gateway {
         else if (ch === 'top') this.send(c, { ch: 'top', data: this.ingest.topBar() });
         else if (ch === 'feeds') this.send(c, { ch: 'feeds', data: this.monitor.all() });
         else if (ch.startsWith('book:')) {
-            const assetId = ch.slice(5) as AssetId, b = this.ingest.books.get(assetId);
+            const assetId = ch.slice(5) as AssetId, b = this.ingest.bookView(assetId);
             if (b && Date.now() - b.ts < 3000) this.send(c, { ch: bookChannel(assetId), book: b });
         }
     }

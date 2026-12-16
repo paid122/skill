@@ -21,7 +21,9 @@ export class InProcessBus implements Bus {
     async close() { this.handlers = []; }
 }
 
-const PREFIX = 'axon:';
+// Instances that share a Redis but each run their own ingestion must use different prefixes, or every
+// client would receive both instances' frames.
+const PREFIX = process.env.AXON_REDIS_PREFIX || 'axon:';
 export class RedisBus implements Bus {
     readonly kind = 'redis' as const;
     private handlers: BusHandler[] = [];

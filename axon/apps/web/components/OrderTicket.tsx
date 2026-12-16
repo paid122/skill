@@ -89,7 +89,7 @@ export function OrderTicket() {
                 <div className="grid grid-cols-2 gap-x-2 gap-y-[3px]">
                     <F label="QTY"><input className="w-full text-right" inputMode="decimal" value={qty} onChange={(e) => { setQty(e.target.value); setUsd(''); }} placeholder="0.00" aria-label="Quantity" /></F>
                     <F label="≈ USD"><input className="w-full text-right" inputMode="decimal" value={usd} onChange={(e) => sizeByUsd(e.target.value)} placeholder="size by $" aria-label="Size by USD" title="Fills quantity from a dollar amount at the last (or limit) price" /></F>
-                    <F label="LIMIT"><input className="w-full text-right" inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} disabled={type !== 'limit'} placeholder={type === 'limit' ? 'price' : 'market'} aria-label="Limit price" /></F>
+                    <F label="LIMIT"><input className="w-full text-right" inputMode="decimal" value={type === 'limit' ? limit : ''} onChange={(e) => setLimit(e.target.value)} disabled={type !== 'limit'} placeholder={type === 'limit' ? 'price' : 'market'} aria-label="Limit price" /></F>
                     <span />
                     <F label="STOP"><input className="w-full text-right" inputMode="decimal" value={stop} onChange={(e) => setStop(e.target.value)} placeholder="optional" aria-label="Stop loss" /></F>
                     <F label="TARGET"><input className="w-full text-right" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="optional" aria-label="Take profit" /></F>

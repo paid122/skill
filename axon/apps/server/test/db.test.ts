@@ -71,7 +71,7 @@ describe.skipIf(!URL_)('postgres persistence', () => {
         const bar = (t: number, c: string, closed = true): Bar => ({ t, o: '1.1', h: '2.2', l: '0.9', c, v: '100.000000001', bv: '40', n: 12, closed });
         s.saveBars('CRYPTO:BTC-USDT', '1m', [bar(60_000, '1.5'), bar(120_000, '1.6'), bar(180_000, '9.9', false)]);
         s.saveBars('CRYPTO:BTC-USDT', '1m', [bar(120_000, '1.7')]);
-        const desk = { mode: 'PAPER_TRADING' as const, savedAt: 99, limits: { ...DEFAULT_LIMITS, maxPositionPct: '12' }, circuit: { tripped: true, at: 50, reason: 'Daily loss 5.01% reached the 5% limit', dayKey: '2026-12-16' },
+        const desk = { mode: 'PAPER_TRADING' as const, savedAt: 99, autoTrade: true, limits: { ...DEFAULT_LIMITS, maxPositionPct: '12' }, circuit: { tripped: true, at: 50, reason: 'Daily loss 5.01% reached the 5% limit', dayKey: '2026-12-16' },
             desk: { automationFrozen: true, orders: [order], portfolio: { startingEquity: '100000', cash: '94123.000000000000000001', realizedPnl: '-12.5', feesPaid: '3.21', positions: [{ assetId: 'CRYPTO:BTC-USDT' as const, qty: '0.2', avgEntry: '42999.123456789', stopLoss: '42000', takeProfit: null, openedAt: 21, realizedPnl: '0', fees: '0.1' }], dayKey: '2026-12-16', dayStartEquity: '100000' } } };
         await s.saveDesk(desk as never);
         await s.putDrawings('default', { 'CRYPTO:BTC-USDT': [{ type: 'fib', a: [1, '43000.5'], b: [2, '45000'] }] });

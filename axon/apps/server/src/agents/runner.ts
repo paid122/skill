@@ -76,10 +76,14 @@ export class AgentRunner {
         // The relational log keeps bias changes plus a sample every 15 minutes, not every tick of the clock.
         const saved = this.lastSaved.get(key);
         if (!saved || saved.bias !== s.bias || s.ts - saved.ts >= 15 * 60_000) { this.lastSaved.set(key, { bias: s.bias, ts: s.ts }); this.store.saveSignal(s); }
-        if (s.assetId && (!prev ? s.bias !== 'NEUTRAL' : prev.bias !== s.bias)) {
-            const type: ObservationType = s.agentId === '02' ? 'sentiment' : 'agent_observation';
-            this.remember({ timestamp: s.ts, asset_pair: s.assetId, agent_id: s.agentId, observation_type: type, content: `${s.agentName} turned ${s.bias} on ${s.assetId} (${(s.confidence * 100).toFixed(0)}%): ${s.summary}`, metadata_json: { bias: s.bias, previous: prev?.bias ?? null, confidence: s.confidence, evidence: s.evidence, mode: s.mode } });
-        }
+        if (!s.assetId || (prev ? prev.bias === s.bias : s.bias === 'NEUTRAL')) return;
+        const type: ObservationType = s.agentId === '02' ? 'sentiment' : 'agent_observation', assetId = s.assetId;
+        const write = () => this.remember({ timestamp: s.ts, asset_pair: assetId, agent_id: s.agentId, observation_type: type, content: `${s.agentName} turned ${s.bias} on ${assetId} (${(s.confidence * 100).toFixed(0)}%): ${s.summary}`, metadata_json: { bias: s.bias, previous: prev?.bias ?? null, confidence: s.confidence, evidence: s.evidence, mode: s.mode } });
+        if (prev) { write(); return; }
+        // First cycle after a start: this is only news if the stored memory does not already say the same.
+        this.store.memory.recent(1, { assetPair: assetId, agentId: s.agentId, observationType: type })
+            .then(([last]) => { if (last?.metadata_json?.bias !== s.bias) write(); })
+            .catch((e) => { log.throttled('warn', 'memory:recent', 30_000, 'could not read agent memory; writing the observation anyway', { error: errMsg(e) }); write(); });
     }
     private emitHypothesis(h: TradeHypothesis) {
         const i = this.state.hypotheses.findIndex((x) => x.id === h.id);
@@ -190,6 +194,7 @@ export class AgentRunner {
         this.state.autoTrade = on;
         this.bus.publish({ ch: 'exec', type: 'automation', autoTrade: on });
         this.trading.audit('SYSTEM', 'operator', `Automated execution of approved hypotheses turned ${on ? 'ON' : 'OFF'}.`);
+        void this.trading.save();
     }
 
     // ───────── agents 06, 07 ─────────

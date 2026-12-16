@@ -1,7 +1,7 @@
 'use client';
 import { Component, useEffect, useRef, type ReactNode } from 'react';
 import { fAge } from '@/lib/format';
-import { matchFeeds, serverNow, worstFeed } from '@/lib/hooks';
+import { panelFeed, serverNow } from '@/lib/hooks';
 import { live } from '@/lib/live';
 import { useStore } from '@/lib/store';
 
@@ -37,11 +37,11 @@ export function FeedBadge({ feeds: patterns, always }: { feeds: string[]; always
                 const since = s.connInfo.lastMsgAt;
                 text = `GATEWAY ${s.conn}${since ? ` ${fAge(Date.now() - since)}` : ''}`; cls = s.conn === 'CONNECTING' ? 'warn' : 'down';
             } else {
-                const mine = matchFeeds(s.feeds, key.split(',')), w = worstFeed(mine);
+                const w = panelFeed(s.feeds, key.split(','));
                 if (w && w.state !== 'LIVE') {
                     text = `${w.state}${w.lastMsgTs ? ` ${fAge(serverNow() - w.lastMsgTs)}` : ''}`; cls = w.state === 'CONNECTING' || w.state === 'STALE_FEED' ? 'warn' : 'down';
                     el.title = `${w.feed}${w.detail ? `: ${w.detail}` : ''}`;
-                } else if (always && w) { text = 'LIVE'; cls = 'up'; el.title = mine.map((f) => f.feed).join(', '); }
+                } else if (always && w) { text = 'LIVE'; cls = 'up'; el.title = w.feed; }
                 else if (always && s.loaded) { text = 'NO FEED'; cls = 'dim'; el.title = 'The server reports no feed for this panel.'; }
             }
             if (el.textContent !== text) el.textContent = text;

@@ -2,7 +2,7 @@
 // Everything published here originated at an exchange. When a provider is down its fields are null and
 // its feed status says so; nothing is synthesised to fill the gap.
 import {
-    BarAggregator, D, HEARTBEAT_TIMEOUT_MS, TIMEFRAMES, barsChannel, bookChannel, ind, parseAssetId, perpOf, quant, rollUp, spotOf, str, tf as tfOf, toDBars, tradesChannel, uid, ZERO,
+    BarAggregator, D, HEARTBEAT_TIMEOUT_MS, TIMEFRAMES, barsChannel, bookChannel, ind, parseAssetId, perpOf, quant, rollUp, spotOf, str, tf as tfOf, toCanonical, toDBars, toProvider, tradesChannel, uid, ZERO,
     type AssetId, type Bar, type Bias, type BookSnapshot, type Decimal, type DerivStat, type GlobalStats, type HistoryResponse, type LargeTrade, type LatencyStats, type Liquidation, type Tick, type Ticker24h, type TickerRow, type TopBar,
 } from '@axon/core';
 import type { Bus } from './bus';
@@ -11,12 +11,13 @@ import { errMsg, log } from './log';
 import type { FeedMonitor } from './net/feeds';
 import { HttpClient, poll, withFallback } from './net/http';
 import { ResilientSocket } from './net/socket';
-import { BINANCE_WS, BinanceRest, binanceInterval, normAggTrade, normDepth, normKlineEvent, normMiniTickers, streamSymbol } from './providers/binance';
+import { BINANCE_REST, BINANCE_WS, BinanceRest, binanceInterval, normAggTrade, normKlineEvent, normMiniTickers, streamSymbol } from './providers/binance';
 import {
     BINANCE_F_REST, BINANCE_F_WS, BYBIT_WS, BybitTickerState, COINBASE_WS, FallbackRest, HL_REST, HL_WS, OKX_WS, normBybitLiquidations, normBybitTrades, normCoinbaseMatch, normForceOrder, normHyperliquidCtxs,
     normHyperliquidTrades, normOkxDeriv, normOkxTrades, normOpenInterest, normPremiumIndex,
 } from './providers/derivs';
 import { COINGECKO_GLOBAL, MEMPOOL_URL, NEWS_FEEDS, STABLECOINS_URL, mergeOnChain, normCoingeckoGlobal, normMempool, normStablecoins, parseFeed } from './providers/macro';
+import { LocalBook, normDepthDiff, normDepthSnapshot } from './providers/book';
 import { isObj, safeJson } from './providers/util';
 import { scoreNews } from '@axon/core';
 import { AppState, push } from './state';
@@ -25,6 +26,7 @@ import type { Store } from './db/store';
 const AGG_TFS = ['5s', '15s', '30s'] as const;
 const isAgg = (tf: string) => (AGG_TFS as readonly string[]).includes(tf);
 const LIQ_WINDOW_MS = 24 * 3600e3;
+const sleep = (ms: number) => new Promise<void>((r) => { const t = setTimeout(r, ms); t.unref?.(); });
 
 interface Cache { bars: Bar[]; fetchedAt: number; source: string }
 interface Agg { agg: BarAggregator; warm: boolean; lastForming: number }
@@ -49,8 +51,12 @@ export class Ingest {
     private rows = new Map<AssetId, TickerRow>();
     private changed = new Set<AssetId>();
     readonly last = new Map<AssetId, { price: Decimal; ts: number }>();
+    /** Latest synchronised book per asset, top 500 levels a side (for the desk and the agents). */
     readonly books = new Map<AssetId, BookSnapshot>();
-    private bookSent = new Map<AssetId, number>();
+    private local = new Map<AssetId, { book: LocalBook; lastEmit: number; nextSyncAt: number; backoffMs: number; queued: boolean; syncs: number; waitingSince: number }>();
+    private syncQueue: AssetId[] = [];
+    private syncBusy = false;
+    private stopped = false;
     private tradeBatch = new Map<AssetId, Tick[]>();
     private aggs = new Map<string, Agg>();
     private cache = new Map<string, Cache>();
@@ -108,6 +114,7 @@ export class Ingest {
     }
 
     stop() {
+        this.stopped = true;
         for (const s of this.sockets) s.stop();
         for (const s of this.stops) s();
         for (const t of this.timers) clearInterval(t);
@@ -135,8 +142,9 @@ export class Ingest {
         // Book and kline streams are subscribed on demand; while nothing is subscribed they are quiet by design.
         this.bookSock = this.sock({
             feed: 'binance:book', venue: 'binance', url: BINANCE_WS, monitor: this.monitor, staleAfterMs: null, ping: { everyMs: 2000, payload: 'frame' },
-            onOpen: (send) => sub(send, this.wantedStreams('book')),
-            onMessage: (text, recvTs) => { const p = payload(text); if (!p) return; const b = normDepth(p.stream, p.data, recvTs); if (b) this.onBookSnapshot(b); },
+            // A new connection has missed updates: every book starts again from a fresh snapshot.
+            onOpen: (send) => { for (const a of this.local.keys()) this.resyncBook(a, 'reconnect'); sub(send, this.wantedStreams('book')); },
+            onMessage: (text, recvTs) => { const p = payload(text); if (p) this.onDepthDiff(p.stream, p.data, recvTs); },
         });
         this.klineSock = this.sock({
             feed: 'binance:klines', venue: 'binance', url: BINANCE_WS, monitor: this.monitor, staleAfterMs: null, ping: { everyMs: 2000, payload: 'frame' },
@@ -148,7 +156,7 @@ export class Ingest {
     /** Binance stream name for a client channel, or null when the channel is served another way. */
     private streamFor(channel: string): { kind: 'book' | 'bars'; stream: string } | null {
         const [kind, ...rest] = channel.split(':');
-        if (kind === 'book') { const s = streamSymbol(rest.join(':')); return s ? { kind, stream: `${s}@depth20@100ms` } : null; }
+        if (kind === 'book') { const s = streamSymbol(rest.join(':')); return s ? { kind, stream: `${s}@depth@100ms` } : null; }
         if (kind === 'bars') {
             const tf = rest[rest.length - 1], asset = rest.slice(0, -1).join(':'), s = streamSymbol(asset), iv = binanceInterval(tf);
             return s && iv && !isAgg(tf) ? { kind, stream: `${s}@kline_${iv}` } : null;
@@ -158,7 +166,7 @@ export class Ingest {
     private wantedStreams(kind: 'book' | 'bars'): string[] {
         const out = new Set<string>();
         for (const [ch, n] of this.demand) { if (n <= 0) continue; const s = this.streamFor(ch); if (s && s.kind === kind) out.add(s.stream); }
-        if (kind === 'book') for (const a of this.pinnedBooks) { const s = streamSymbol(a); if (s) out.add(`${s}@depth20@100ms`); }
+        if (kind === 'book') for (const a of this.pinnedBooks) { const s = streamSymbol(a); if (s) out.add(`${s}@depth@100ms`); }
         return [...out];
     }
     private reqId = 1000;
@@ -166,26 +174,34 @@ export class Ingest {
         const sock = kind === 'book' ? this.bookSock : this.klineSock;
         if (!sock) return;
         sock.send({ method: on ? 'SUBSCRIBE' : 'UNSUBSCRIBE', params: [stream], id: this.reqId++ });
+        if (kind === 'book') {
+            const assetId = toCanonical(stream.split('@')[0], 'binance');
+            // Before the socket is open there is nothing to buffer yet; its onOpen starts the sync.
+            if (assetId && on) { if (sock.isOpen) this.resyncBook(assetId, 'subscribed'); else if (!this.local.has(assetId)) this.local.set(assetId, { book: new LocalBook(), lastEmit: 0, nextSyncAt: 0, backoffMs: 2000, queued: false, syncs: 0, waitingSince: 0 }); }
+            else if (assetId) { this.local.delete(assetId); this.books.delete(assetId); }
+        }
         const feed = kind === 'book' ? 'binance:book' : 'binance:klines';
         // Depth updates arrive every 100 ms, so a subscribed book feed going quiet is a real fault.
         this.monitor.setStaleAfter(feed, kind === 'book' && this.wantedStreams('book').length ? 3000 : null);
     }
     /** A client subscribed to (delta +1) or left (delta −1) a channel. */
     demandChannel(channel: string, delta: 1 | -1) {
-        const before = this.demand.get(channel) ?? 0, after = Math.max(0, before + delta);
-        if (after === 0) this.demand.delete(channel); else this.demand.set(channel, after);
         const s = this.streamFor(channel);
+        const was = s ? this.wantedStreams(s.kind).includes(s.stream) : false;
+        const after = Math.max(0, (this.demand.get(channel) ?? 0) + delta);
+        if (after === 0) this.demand.delete(channel); else this.demand.set(channel, after);
         if (!s) return;
-        const stillWanted = this.wantedStreams(s.kind).includes(s.stream);
-        if (before === 0 && after > 0) this.syncDynamic(s.kind, s.stream, true);
-        else if (before > 0 && after === 0 && !stillWanted) this.syncDynamic(s.kind, s.stream, false);
+        // Only touch the upstream subscription when the stream as a whole (all clients, pinned books) changes state.
+        const now = this.wantedStreams(s.kind).includes(s.stream);
+        if (!was && now) this.syncDynamic(s.kind, s.stream, true);
+        else if (was && !now) this.syncDynamic(s.kind, s.stream, false);
     }
     /** Keeps an order book flowing for an asset regardless of UI demand (agent assets, open positions). */
     pinBook(assetId: AssetId, on: boolean) {
         if (!this.universe.has(assetId) || this.pinnedBooks.has(assetId) === on) return;
         const s = streamSymbol(assetId);
         if (!s) return;
-        const stream = `${s}@depth20@100ms`;
+        const stream = `${s}@depth@100ms`;
         if (on) { const had = this.wantedStreams('book').includes(stream); this.pinnedBooks.add(assetId); if (!had) this.syncDynamic('book', stream, true); }
         else { this.pinnedBooks.delete(assetId); if (!this.wantedStreams('book').includes(stream)) this.syncDynamic('book', stream, false); }
     }
@@ -247,13 +263,85 @@ export class Ingest {
         this.changed.add(t.assetId);
     }
 
-    private onBookSnapshot(b: BookSnapshot) {
-        if (!this.universe.has(b.assetId)) return;
-        this.books.set(b.assetId, b);
-        this.hooks.onBook?.(b);
-        const lastSent = this.bookSent.get(b.assetId) ?? 0;
-        if (b.ts - lastSent >= 250 && this.wanted(bookChannel(b.assetId))) { this.bookSent.set(b.assetId, b.ts); this.bus.publish({ ch: bookChannel(b.assetId), book: b }); }
+    // ───────────────────────── order books ─────────────────────────
+    /** (Re)starts synchronisation for one asset: buffer diffs, then load a REST snapshot (rate-limited queue). */
+    private resyncBook(assetId: AssetId, why: string) {
+        if (!this.universe.has(assetId)) return;
+        let e = this.local.get(assetId);
+        if (!e) this.local.set(assetId, (e = { book: new LocalBook(), lastEmit: 0, nextSyncAt: 0, backoffMs: 2000, queued: false, syncs: 0, waitingSince: 0 }));
+        e.book.reset();
+        this.books.delete(assetId);
+        e.waitingSince = Date.now();
+        if (e.syncs > 0) log.throttled('warn', `book:${assetId}`, 30_000, 'order book resync', { assetId, why });
+        this.queueSnapshot(assetId);
     }
+    private queueSnapshot(assetId: AssetId) {
+        const e = this.local.get(assetId);
+        if (!e || e.queued) return;
+        e.queued = true; this.syncQueue.push(assetId);
+        void this.drainSnapshots();
+    }
+    /** One snapshot at a time, at least 1.2 s apart (weight 50 each), and never sooner than an asset's own backoff. */
+    private async drainSnapshots() {
+        if (this.syncBusy) return;
+        this.syncBusy = true;
+        try {
+            while (this.syncQueue.length && !this.stopped) {
+                const assetId = this.syncQueue.shift()!, e = this.local.get(assetId);
+                if (!e) continue;
+                // The snapshot must be newer than the first buffered diff, so wait for the stream to start talking
+                // (up to 3 s: a quiet market may have nothing to say).
+                const wait = Math.max(e.nextSyncAt - Date.now(), e.book.buffered === 0 && Date.now() - e.waitingSince < 3000 ? 200 : 0);
+                if (wait > 0) {
+                    // Not due yet: put it back and look again shortly, without spinning.
+                    this.syncQueue.push(assetId);
+                    await sleep(Math.min(wait, this.syncQueue.length > 1 ? 250 : wait));
+                    continue;
+                }
+                e.queued = false;
+                e.nextSyncAt = Date.now() + e.backoffMs;
+                e.backoffMs = Math.min(60_000, e.backoffMs * 2);
+                let result: string;
+                try {
+                    const snap = normDepthSnapshot(await this.http.json(`${BINANCE_REST}/api/v3/depth?symbol=${toProvider(assetId, 'binance')}&limit=1000`, { feed: 'binance:rest', timeoutMs: 8000 }));
+                    if (this.local.get(assetId) !== e) continue;
+                    result = snap ? e.book.onSnapshot(snap) : 'bad snapshot';
+                } catch (err) { result = errMsg(err); }
+                if (result === 'synced') { e.syncs++; this.emitBook(assetId, e, Date.now(), true); }
+                else {
+                    log.throttled('warn', `booksync:${assetId}`, 30_000, 'order book snapshot not usable yet; retrying', { assetId, result, retryInMs: Math.max(0, e.nextSyncAt - Date.now()) });
+                    this.queueSnapshot(assetId);
+                }
+                await sleep(1200);
+            }
+        } finally { this.syncBusy = false; }
+    }
+    private onDepthDiff(stream: string, data: unknown, recvTs: number) {
+        const assetId = toCanonical(stream.split('@')[0], 'binance'), e = assetId ? this.local.get(assetId) : undefined;
+        if (!assetId || !e) return;
+        const d = normDepthDiff(data);
+        if (!d) return;
+        const r = e.book.onDiff(d);
+        if (r === 'gap') { this.resyncBook(assetId, 'sequence gap'); return; }
+        if (r !== 'applied') return;
+        if (e.book.crossed) { this.resyncBook(assetId, 'crossed book'); return; }
+        // A book that has stayed in sequence for a while earns its short resync backoff back.
+        if (e.book.applied === 300) e.backoffMs = 2000;
+        this.emitBook(assetId, e, recvTs, false);
+    }
+    /** Hands the desk/agents the top 500 levels and publishes the top 50, at most 4 times a second per asset. */
+    private emitBook(assetId: AssetId, e: { book: LocalBook; lastEmit: number }, ts: number, force: boolean) {
+        if (!force && ts - e.lastEmit < 250) return;
+        const b = e.book.snapshot(assetId, ts, 500);
+        if (!b) return;
+        e.lastEmit = ts;
+        this.books.set(assetId, b);
+        this.hooks.onBook?.(b);
+        if (this.wanted(bookChannel(assetId))) this.bus.publish({ ch: bookChannel(assetId), book: this.trimBook(b) });
+    }
+    private trimBook(b: BookSnapshot): BookSnapshot { return { ...b, bids: b.bids.slice(0, 50), asks: b.asks.slice(0, 50) }; }
+    /** Top 50 levels a side, as sent to clients. */
+    bookView(assetId: AssetId): BookSnapshot | null { const b = this.books.get(assetId); return b ? this.trimBook(b) : null; }
 
     private onKline(assetId: AssetId, interval: string, bar: Bar) {
         const tfId = TIMEFRAMES.find((t) => binanceInterval(t.id) === interval)?.id;
