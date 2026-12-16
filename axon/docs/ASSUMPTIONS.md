@@ -87,3 +87,17 @@ Substantive choices made where the repository or the specification left a decisi
 - **A26.** Signals are taken at a bar's close and filled at the next bar's open. Slippage is 5% of the fill
   bar's range, bounded to 1–5 bps. Funding is charged at each 8h boundary (default 1 bp, longs pay).
   Walk-forward optimises on a training window and reports only the chained out-of-sample segments.
+
+## Order book and restart behaviour
+
+- **A27. Local order book.** The 20-level partial book was too thin for the 20% book-participation limit
+  (it rejected 0.2 BTC orders). The server now keeps a full local book per subscribed asset from a
+  1000-level REST snapshot plus `@depth@100ms` diffs, following Binance's documented sync procedure; a
+  sequence gap, a crossed book or a reconnect forces a resync. Risk, paper fills and agents see the top
+  500 levels per side; the `book:<asset>` channel publishes the top 50.
+- **A28. Auto-trade flag** is persisted with the paper ledger and restored on boot. Switching between
+  paper and live starts from the environment default instead.
+- **A29. Memory writes after a restart** are skipped when the last stored observation for that agent and
+  asset has the same bias, so restarts do not duplicate rows.
+- **A30. Shared Redis.** Two server instances on one Redis must use different `AXON_REDIS_PREFIX` values
+  (default `axon:`), or each one's clients receive the other's frames.
