@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { PageIntro } from "@/components/blocks";
 import { CountBars } from "@/components/charts";
-import { Badge, Button, Card, SectionTitle } from "@/components/ui";
+import { Badge, Button, Card, Field, Input, SectionTitle, Select, Textarea } from "@/components/ui";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 import { cx, fmtDate } from "@/lib/util";
 
@@ -149,8 +149,74 @@ export default function OwnerDashboard() {
           </Card>
         </div>
       </div>
+      <EmailCard />
       <p className="text-center text-[11.5px] text-muted">People who use LEDGR without an account aren&apos;t counted: their journal stays in their browser.</p>
     </div>
+  );
+}
+
+type MailPreview = { count: number; optedOut: number; unconfirmed: number; withName: number; mailReady: boolean; from: string; sample: { to: string; subject: string; text: string } };
+
+/** Write one message, see it filled in for a real person, send it to yourself, then send it to everyone it matches. */
+function EmailCard() {
+  const [audience, setAudience] = useState("all");
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("Hi {name},\n\n");
+  const [preview, setPreview] = useState<MailPreview | null>(null);
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // any edit makes the last preview stale, and sending needs a fresh one
+  const edit = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPreview(null); setMsg(null); };
+
+  const call = async (mode: "preview" | "test" | "send") => {
+    if (mode === "send" && (!preview || !window.confirm(`Send this email to ${preview.count} ${preview.count === 1 ? "person" : "people"} now? It can't be undone.`))) return;
+    setBusy(mode); setMsg(null);
+    const token = (await supabase()?.auth.getSession())?.data.session?.access_token;
+    const res = await fetch("/api/admin/email", { method: "POST", headers: { Authorization: `Bearer ${token ?? ""}`, "Content-Type": "application/json" }, body: JSON.stringify({ mode, audience, subject, body, confirm: preview?.count }) }).catch(() => null);
+    const j = res ? await res.json().catch(() => ({})) : {};
+    if (!res?.ok) setMsg({ ok: false, text: j.error ?? "Couldn't reach the server." });
+    else if (mode === "preview") setPreview(j as MailPreview);
+    else if (mode === "test") setMsg({ ok: true, text: `Test sent to ${j.to}. Check that inbox (and Spam) before sending to everyone.` });
+    else { setMsg({ ok: !j.failed?.length, text: `Sent to ${j.sent} ${j.sent === 1 ? "person" : "people"}.${j.failed?.length ? ` ${j.failed.length} failed: ${j.failed.join(", ")}` : ""}` }); setPreview(null); }
+    setBusy("");
+  };
+
+  return (
+    <Card>
+      <SectionTitle title="Email users" sub="One separate email per person, from LEDGR's address. Each one carries a link to stop these emails." />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="flex flex-col gap-3">
+          <Field label="Who gets it">
+            <Select value={audience} onChange={(e) => edit(setAudience)(e.target.value)}>
+              <option value="all">Everyone with a confirmed email</option>
+              <option value="no_trades">People who haven&apos;t logged a trade yet</option>
+              <option value="has_trades">People who have logged at least one trade</option>
+            </Select>
+          </Field>
+          <Field label="Subject"><Input value={subject} maxLength={150} onChange={(e) => edit(setSubject)(e.target.value)} placeholder="A quick note from LEDGR" /></Field>
+          <Field label="Message" hint="{name} becomes their first name (or &quot;there&quot;), {trades} the number of trades they've logged. Leave a blank line between paragraphs.">
+            <Textarea rows={10} value={body} maxLength={5000} onChange={(e) => edit(setBody)(e.target.value)} />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" onClick={() => void call("preview")} disabled={!!busy || !subject.trim() || !body.trim()}>{busy === "preview" ? "Checking…" : "Preview"}</Button>
+            <Button size="sm" variant="secondary" onClick={() => void call("test")} disabled={!!busy || !preview?.mailReady}>{busy === "test" ? "Sending…" : "Send test to me"}</Button>
+            <Button size="sm" variant="primary" onClick={() => void call("send")} disabled={!!busy || !preview?.mailReady || !preview.count}>{busy === "send" ? "Sending…" : preview ? `Send to ${preview.count} ${preview.count === 1 ? "person" : "people"}` : "Send"}</Button>
+          </div>
+          {msg && <p className={cx("text-[12.5px]", msg.ok ? "text-pos" : "text-neg")}>{msg.text}</p>}
+        </div>
+        <div className="rounded-xl border border-border-soft bg-card-2 p-4 text-[13px]">
+          {preview ? (
+            <>
+              <p className="text-muted">Goes to <span className="font-medium text-text">{n(preview.count)}</span> {preview.count === 1 ? "person" : "people"} from {preview.from}. {n(preview.withName)} have a name on file. Left out: {n(preview.optedOut)} who stopped these emails, {n(preview.unconfirmed)} with an unconfirmed address.</p>
+              {!preview.mailReady && <p className="mt-2 text-neg">Sending isn&apos;t set up yet. Add GMAIL_APP_PASSWORD in Vercel (Sensitive on), then redeploy.</p>}
+              <p className="mt-4 text-[11.5px] uppercase tracking-wide text-muted">What {preview.sample.to} would get</p>
+              <p className="mt-1.5 font-semibold text-text">{preview.sample.subject}</p>
+              <p className="mt-2 whitespace-pre-wrap leading-relaxed text-text-2">{preview.sample.text}</p>
+            </>
+          ) : <p className="text-muted">Press Preview to see how many people this reaches and exactly what one of them would get. Preview again after any change before you send.</p>}
+        </div>
+      </div>
+    </Card>
   );
 }
 
