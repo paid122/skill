@@ -43,6 +43,12 @@ Without `DATABASE_URL` the server keeps state in memory and the terminal flags p
 Without `REDIS_URL` it uses an in-process bus. The server reads `.env` from the environment
 (`node --env-file=.env --import tsx src/main.ts`, or export the variables).
 
+## Driving it
+
+Press `/` (or Ctrl+K) and type: `GOLD 4H`, `BTC BUY 0.01` (fills the ticket only), `ALERT GOLD 3700`,
+`GRID 4`, `THEME BLACK`, `OVW`, `RISK`, `HELP`. F1 help, F2 market overview, F3 positions, F4 orders,
+F6 trades, F7 P&L, F8 risk, F9 ticket quantity. Type a chart number (1 to 6) to make it the active chart.
+
 ## Checks
 
 ```bash

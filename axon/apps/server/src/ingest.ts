@@ -29,6 +29,8 @@ const AGG_TFS = ['5s', '15s', '30s'] as const;
 const isAgg = (tf: string) => (AGG_TFS as readonly string[]).includes(tf);
 const LIQ_WINDOW_MS = 24 * 3600e3;
 const YAHOO_POLL_MS = 15_000;
+/** One live-bar request per tick, whatever the number of open charts, so the request rate stays flat. */
+const YAHOO_BAR_MS = 8000;
 const sleep = (ms: number) => new Promise<void>((r) => { const t = setTimeout(r, ms); t.unref?.(); });
 
 interface Cache { bars: Bar[]; fetchedAt: number; source: string }
@@ -54,6 +56,9 @@ export class Ingest {
     private twelveBusy = false;
     private twelveBlockedUntil = 0;
     private tradfiBusy = false;
+    private tradfiCursor = 0;
+    /** Yahoo chart responses, kept briefly so reloads, retries and the overview page do not each cost a request. */
+    private yahooCache = new Map<string, { at: number; res: HistoryResponse }>();
     private sockets: ResilientSocket[] = [];
     private stops: (() => void)[] = [];
     private timers: ReturnType<typeof setInterval>[] = [];
@@ -244,7 +249,7 @@ export class Ingest {
                 this.changed.add(q.assetId);
             }
         }));
-        this.every(YAHOO_POLL_MS, () => void this.pollTradfiBars());
+        this.every(YAHOO_BAR_MS, () => void this.pollTradfiBars());
     }
     /**
      * The desk needs a quote younger than its price-age limit, but these sources are polled. While the market
@@ -317,15 +322,19 @@ export class Ingest {
         this.store.saveBars(assetId, tfId, bars.filter((b) => b.closed));
         return { assetId, tf: tfId, bars: bars.slice(-limit), source: 'twelvedata' };
     }
-    /** Refreshes the forming bar of every gold/forex/futures chart a client is watching. */
+    /** Refreshes the forming bar of the gold/forex/futures charts clients are watching, one chart per tick in rotation. */
     private async pollTradfiBars() {
         if (this.tradfiBusy) return;
+        const watched = [...this.demand].filter(([ch, n]) => {
+            if (n <= 0 || !ch.startsWith('bars:')) return false;
+            const i = ch.lastIndexOf(':'), assetId = ch.slice(5, i) as AssetId;
+            return !isCrypto(assetId) && this.universe.has(assetId) && !this.twelveState.has(assetId) && yahooSupports(ch.slice(i + 1));
+        }).map(([ch]) => ch);
+        if (!watched.length) return;
         this.tradfiBusy = true;
         try {
-            for (const [ch, n] of this.demand) {
-                if (n <= 0 || !ch.startsWith('bars:')) continue;
+            for (const ch of [watched[this.tradfiCursor++ % watched.length]]) {
                 const i = ch.lastIndexOf(':'), assetId = ch.slice(5, i) as AssetId, tfId = ch.slice(i + 1);
-                if (isCrypto(assetId) || !this.universe.has(assetId) || this.twelveState.has(assetId) || !yahooSupports(tfId)) continue;
                 try {
                     const c = await this.yahoo.chart(assetId, tfId, true);
                     this.applyYahooMeta(assetId, c.meta);
@@ -342,11 +351,23 @@ export class Ingest {
     }
     private async yahooHistory(assetId: AssetId, tfId: string, limit: number): Promise<HistoryResponse> {
         if (!yahooSupports(tfId)) throw Object.assign(new Error(`No ${tfId} data for this instrument: the source has nothing finer than one minute.`), { statusCode: 400 });
-        const c = await this.yahoo.chart(assetId, tfId);
-        this.applyYahooMeta(assetId, c.meta);
-        this.store.saveBars(assetId, tfId, c.bars.filter((b) => b.closed));
-        const delayed = parseAssetId(assetId)?.cls === 'FUT' ? 'yahoo (delayed about 10 min)' : 'yahoo';
-        return { assetId, tf: tfId, bars: c.bars.slice(-limit), source: delayed };
+        const key = `${assetId}:${tfId}`, hit = this.yahooCache.get(key), ms = tfOf(tfId)?.ms ?? 60_000;
+        // Fresh enough: half a bar, between one and ten minutes. Open charts are kept current by the live refresh.
+        const ttl = Math.min(10 * 60_000, Math.max(60_000, ms / 2));
+        const view = (r: HistoryResponse, note = ''): HistoryResponse => ({ ...r, bars: r.bars.slice(-limit), source: `${r.source}${note}` });
+        if (hit && Date.now() - hit.at < ttl) return view(hit.res);
+        try {
+            const c = await this.yahoo.chart(assetId, tfId);
+            this.applyYahooMeta(assetId, c.meta);
+            this.store.saveBars(assetId, tfId, c.bars.filter((b) => b.closed));
+            const res: HistoryResponse = { assetId, tf: tfId, bars: c.bars, source: parseAssetId(assetId)?.cls === 'FUT' ? 'yahoo (delayed about 10 min)' : 'yahoo' };
+            this.yahooCache.set(key, { at: Date.now(), res });
+            return view(res);
+        } catch (e) {
+            // The provider is refusing or unreachable: real bars fetched earlier are better than an empty chart, and are labelled.
+            if (hit) return view(hit.res, `, fetched ${Math.round((Date.now() - hit.at) / 60_000)} min ago: provider unavailable`);
+            throw e;
+        }
     }
 
     // ───────────────────────── handlers ─────────────────────────

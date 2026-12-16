@@ -5,13 +5,15 @@ import { useStore, type ConsoleTab } from '@/lib/store';
 import { ErrorBoundary } from './ui';
 import { AgentLogs, Audit, Latency, Memory, Research, Risk } from './console/System';
 import { Orders, Pnl, Positions, Trades } from './console/Trading';
+import { Alerts } from './console/Alerts';
 
-const TABS: [ConsoleTab, string][] = [['positions', 'POSITIONS'], ['orders', 'ORDERS'], ['trades', 'TRADE HISTORY'], ['pnl', 'P&L ANALYTICS'], ['latency', 'EXEC LATENCY'], ['agents', 'AGENT LOGS'], ['audit', 'AUDIT'], ['research', 'RESEARCH'], ['risk', 'RISK'], ['memory', 'MEMORY']];
+const TABS: [ConsoleTab, string][] = [['positions', 'POSITIONS'], ['orders', 'ORDERS'], ['trades', 'TRADE HISTORY'], ['pnl', 'P&L ANALYTICS'], ['latency', 'EXEC LATENCY'], ['agents', 'AGENT LOGS'], ['audit', 'AUDIT'], ['research', 'RESEARCH'], ['risk', 'RISK'], ['memory', 'MEMORY'], ['alerts', 'ALERTS']];
 
 export function Console() {
     const tab = useStore((s) => s.tab), setTab = useStore((s) => s.setTab), account = useStore((s) => s.account), orders = useStore((s) => s.orders), circuit = useStore((s) => s.circuit);
     const nPos = account?.positions.filter((p) => !D(p.qty).isZero()).length ?? 0, nOrd = orders.filter((o) => o.status === 'OPEN' || o.status === 'PARTIALLY_FILLED').length;
-    const count = (t: ConsoleTab) => (t === 'positions' && nPos ? ` ${nPos}` : t === 'orders' && nOrd ? ` ${nOrd}` : '');
+    const nAl = useStore((s) => s.priceAlerts.filter((a) => !a.firedAt).length);
+    const count = (t: ConsoleTab) => (t === 'positions' && nPos ? ` ${nPos}` : t === 'orders' && nOrd ? ` ${nOrd}` : t === 'alerts' && nAl ? ` ${nAl}` : '');
     return (
         <section className="flex flex-col h-full min-h-0 min-w-0 bg-panel border border-line">
             <header className="flex items-stretch h-[20px] shrink-0 border-b border-line bg-panel2 overflow-hidden" role="tablist">
@@ -30,7 +32,7 @@ export function Console() {
             <div className="flex-1 min-h-0 overflow-auto" role="tabpanel">
                 <ErrorBoundary name={tab} key={tab}>
                     {tab === 'positions' && <Positions />}{tab === 'orders' && <Orders />}{tab === 'trades' && <Trades />}{tab === 'pnl' && <Pnl />}{tab === 'latency' && <Latency />}
-                    {tab === 'agents' && <AgentLogs />}{tab === 'audit' && <Audit />}{tab === 'research' && <Research />}{tab === 'risk' && <Risk />}{tab === 'memory' && <Memory />}
+                    {tab === 'agents' && <AgentLogs />}{tab === 'audit' && <Audit />}{tab === 'research' && <Research />}{tab === 'risk' && <Risk />}{tab === 'memory' && <Memory />}{tab === 'alerts' && <Alerts />}
                 </ErrorBoundary>
             </div>
         </section>

@@ -143,3 +143,21 @@ applies to the exchanges, agents and live trading, and these instruments sit bes
   against the real service.
 - **A39. `.env` file.** The server reads `axon/.env` at start-up if it exists; variables already set in
   the environment win.
+- **A40. Command line.** A command bar under the top bar (`/` or Ctrl+K) opens instruments, sets
+  timeframes, switches tabs, grid and theme, and sets alerts. `BTC BUY 0.01` only fills in the order
+  ticket; an order is still sent from the ticket button after the risk preview, so the command line
+  cannot bypass anything.
+- **A41. Themes.** The palette in the brief stays the default ("AXON"). "BLACK" (black background, amber
+  labels) is a second theme chosen with `THEME` and remembered in the browser.
+- **A42. Chart grid.** 1, 2, 4 or 6 charts, each with its own instrument and timeframe, saved in the
+  browser. The order ticket, depth view and drawings follow the active chart; DEPTH is available only in
+  the single-chart layout.
+- **A43. Price alerts are client-side.** They are stored in the browser, checked against the live ticker
+  stream while the terminal is open, and fire once (toast and sound). They do not fire while the page is
+  closed and do not place orders.
+- **A44. Market overview.** Session open/closed uses regular local hours and ignores exchange holidays.
+  Correlations are of daily returns over the last 60 days both instruments share, from real daily
+  history; a pair with too little shared history shows a dash.
+- **A45. Gentler Yahoo use.** Chart history from Yahoo is cached (1 to 10 minutes by timeframe) and live
+  bars are refreshed one chart per 8 s, so several open charts do not multiply requests. If Yahoo refuses,
+  the last real bars are served and labelled with their age; nothing is invented.

@@ -25,9 +25,17 @@ const Row = memo(function Row({ id, selected }: { id: AssetId; selected: boolean
     const price = useRef<HTMLTableCellElement>(null), chg = useRef<HTMLTableCellElement>(null), vol = useRef<HTMLTableCellElement>(null);
     const mom = useRef<HTMLDivElement>(null), momT = useRef<HTMLSpanElement>(null), spark = useRef<HTMLCanvasElement>(null), bias = useRef<HTMLTableCellElement>(null);
     useEffect(() => {
-        let lastSpark = '';
+        let lastSpark = '', lastPrice: string | undefined;
         const paint = (t: TickerRow | undefined) => {
-            if (price.current) price.current.textContent = fPrice(t?.last);
+            if (price.current) {
+                price.current.textContent = fPrice(t?.last);
+                // Flash on a change: background only, restarted by re-adding the class, so nothing moves.
+                if (lastPrice !== undefined && t?.last !== undefined && t.last !== lastPrice) {
+                    const up = D(t.last).gt(lastPrice), el = price.current;
+                    el.classList.remove('flash-up', 'flash-down'); void el.offsetWidth; el.classList.add(up ? 'flash-up' : 'flash-down');
+                }
+                lastPrice = t?.last;
+            }
             if (chg.current) { chg.current.textContent = fPct(t?.changePct); chg.current.className = signClass(t?.changePct); }
             // Gold, forex and futures come without a quote-currency volume.
             if (vol.current) vol.current.textContent = isCrypto(id) ? fCompact(t?.volumeQuote, 1) : DASH;
@@ -45,7 +53,7 @@ const Row = memo(function Row({ id, selected }: { id: AssetId; selected: boolean
         return live.on<TickerRow>(`ticker:${id}`, paint);
     }, [id]);
     return (
-        <tr onClick={() => select(id)} className={`cursor-pointer ${selected ? 'bg-[#1E2638]' : ''}`} aria-selected={selected}>
+        <tr onClick={() => select(id)} className={`cursor-pointer ${selected ? 'bg-line' : ''}`} aria-selected={selected}>
             <td className={`l ${selected ? 'amber' : ''}`}>{display(id)}</td>
             <td ref={price}>{DASH}</td><td ref={chg}>{DASH}</td><td ref={vol}>{DASH}</td>
             <td><div className="flex items-center gap-1"><div className="flex-1 h-[5px] bg-bg"><div ref={mom} className="h-full" style={{ width: 0 }} /></div><span ref={momT} className="w-[16px] dim">{DASH}</span></div></td>
@@ -77,7 +85,7 @@ function Heatmap() {
                 const p = parseNum(live.tickers.get(el.dataset.id!)?.changePct);
                 // Colour saturates at ±8% on the day.
                 const a = p ? Math.min(1, Math.abs(p.toNumber()) / 8) * 0.75 + 0.1 : 0;
-                el.style.background = !p ? '#10141c' : p.gte(0) ? `rgba(0,230,118,${a})` : `rgba(255,23,68,${a})`;
+                el.style.background = !p ? 'var(--color-panel2)' : p.gte(0) ? `rgba(0,230,118,${a})` : `rgba(255,23,68,${a})`;
                 (el.lastElementChild as HTMLElement).textContent = p ? fPct(p, 1) : DASH;
             });
         };

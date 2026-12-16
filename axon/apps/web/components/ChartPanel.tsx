@@ -9,10 +9,11 @@ import { fCompact, fPct, fPrice, fQty, fTime } from '@/lib/format';
 import { matchFeeds } from '@/lib/hooks';
 import { live } from '@/lib/live';
 import { useStore } from '@/lib/store';
+import { onTheme, palette } from '@/lib/theme';
 import { DepthChart } from './DepthChart';
 import { FeedBadge } from './ui';
 
-const THEME: Theme = { bg: '#0A0D12', grid: '#141A26', text: '#6B7689', axis: '#1E2638', up: '#00E676', down: '#FF1744', cross: '#3A4763', accent: '#FF9F1C', font: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace' };
+const chartTheme = (): Theme => { const p = palette(); return { bg: p.bg, grid: p.grid, text: p.dim, axis: p.line, up: '#00E676', down: '#FF1744', cross: p.cross, accent: p.amber, font: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace' }; };
 type CType = 'candles' | 'ohlc' | 'heikin' | 'line' | 'area';
 const TYPES: [CType, string][] = [['candles', 'CNDL'], ['ohlc', 'OHLC'], ['heikin', 'HA'], ['line', 'LINE'], ['area', 'AREA']];
 const TOOLS: [DrawKind, string, string][] = [
@@ -26,9 +27,14 @@ function loadSet(): Set<StudyId> {
     return new Set<StudyId>(['vwap', 'ema20', 'rsi']);
 }
 
-export function ChartPanel() {
-    const asset = useStore((s) => s.asset), tf = useStore((s) => s.tf), timeframes = useStore((s) => s.boot?.timeframes), conn = useStore((s) => s.conn);
-    const setTf = useStore((s) => s.setTf);
+export function ChartPanel({ slot = 0 }: { slot?: number }) {
+    const asset = useStore((s) => s.slots[slot]?.asset ?? null), tf = useStore((s) => s.slots[slot]?.tf ?? '1m'), timeframes = useStore((s) => s.boot?.timeframes), conn = useStore((s) => s.conn);
+    const active = useStore((s) => s.active === slot), layout = useStore((s) => s.layout), setSlot = useStore((s) => s.setSlot), setActive = useStore((s) => s.setActive);
+    const priceAlerts = useStore((s) => s.priceAlerts);
+    const compact = layout > 1;
+    const setTf = (t: string) => setSlot(slot, { tf: t });
+    const isActive = useRef(active);
+    useEffect(() => { isActive.current = active; });
     const deriv = useStore((s) => s.deriv), liquidations = useStore((s) => s.liquidations), feeds = useStore((s) => s.feeds), account = useStore((s) => s.account), orders = useStore((s) => s.orders);
     const host = useRef<HTMLDivElement>(null), chart = useRef<AxonChart | null>(null), bars = useRef<Bar[]>([]), legend = useRef<HTMLDivElement>(null);
     const [type, setType] = useState<CType>('candles');
@@ -49,6 +55,7 @@ export function ChartPanel() {
         if (t && t.ms < 60_000) setTf('1m');
         setView('chart');
     }, [polled, tf]);
+    useEffect(() => { if (compact) setView('chart'); }, [compact]);
     const tfMs = tfOf(tf)?.ms ?? 60_000;
 
     // Saved indicator set (client only, after hydration).
@@ -57,7 +64,8 @@ export function ChartPanel() {
 
     // Engine lifetime.
     useEffect(() => {
-        const c = new AxonChart(host.current!, THEME);
+        const c = new AxonChart(host.current!, chartTheme());
+        const offTheme = onTheme(() => c.setTheme(chartTheme()));
         chart.current = c;
         c.onToolChange(setTool);
         c.onSelect(setSelected);
@@ -90,12 +98,12 @@ export function ChartPanel() {
         recompute.current = (now) => { if (now) { if (timer) clearTimeout(timer); run(); return; } if (pending) return; pending = true; timer = setTimeout(run, Math.max(250, cost * 4)); };
         c.onVisibleRange(() => { if (cfg.current.profile) recompute.current(); });
         const key = (e: KeyboardEvent) => {
-            if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
+            if (!isActive.current || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
             if (e.key === 'Escape') c.cancel();
             if (e.key === 'Delete' || e.key === 'Backspace') c.deleteSelected();
         };
         window.addEventListener('keydown', key);
-        return () => { window.removeEventListener('keydown', key); if (timer) clearTimeout(timer); c.destroy(); chart.current = null; };
+        return () => { offTheme(); window.removeEventListener('keydown', key); if (timer) clearTimeout(timer); c.destroy(); chart.current = null; };
     }, []);
 
     useEffect(() => { chart.current?.setType(type); recompute.current(true); }, [type, studies, profile]);
@@ -157,7 +165,7 @@ export function ChartPanel() {
     }, [asset, tf]);
     useEffect(() => {
         if (conn !== 'LIVE') return;
-        void pullDrawings().then((changed) => { const s = useStore.getState(); if (changed && s.asset && bars.current.length) chart.current?.setDrawings(loadDrawings(drawingKey(s.asset, s.tf))); });
+        void pullDrawings().then((changed) => { const s = useStore.getState().slots[slot]; if (changed && s?.asset && bars.current.length) chart.current?.setDrawings(loadDrawings(drawingKey(s.asset, s.tf))); });
     }, [conn]);
 
     // Liquidation clusters: real events for this asset's base, bucketed by price.
@@ -186,8 +194,9 @@ export function ChartPanel() {
             if (pos.takeProfit) lines.push({ id: 'tp', price: Number(pos.takeProfit), color: '#00E676', label: 'TARGET', dashed: true });
         }
         for (const o of orders) if (o.assetId === asset && (o.status === 'OPEN' || o.status === 'PARTIALLY_FILLED') && o.limitPrice) lines.push({ id: o.id, price: Number(o.limitPrice), color: '#FFD23F', label: `${o.side.toUpperCase()} LMT ${fQty(o.qty)}`, dashed: true });
+        for (const a of priceAlerts) if (a.assetId === asset && !a.firedAt) lines.push({ id: a.id, price: Number(a.price), color: '#C77DFF', label: `ALERT ${a.dir === 'above' ? '≥' : '≤'} ${fPrice(a.price)}`, dashed: true });
         c.setLines(lines);
-    }, [account, orders, asset]);
+    }, [account, orders, asset, priceAlerts]);
 
     const pickTool = (k: DrawKind) => chart.current?.setTool(tool === k ? null : k);
     const toggle = (id: StudyId) => setStudies((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -205,17 +214,19 @@ export function ChartPanel() {
     const liqFeed = matchFeeds(feeds, ['liquidation']).length > 0;
 
     return (
-        <section className="flex flex-col h-full min-h-0 min-w-0 bg-panel border border-line">
+        <section className={`flex flex-col h-full min-h-0 min-w-0 bg-panel border ${compact && active ? 'border-amber' : 'border-line'}`} onMouseDownCapture={() => setActive(slot)}>
             <header className="flex items-center gap-1 h-[22px] shrink-0 px-1.5 border-b border-line bg-panel2 overflow-hidden">
+                {compact && <span className={`badge ${active ? 'amber' : 'dim'}`} title={`Chart ${slot + 1}: type ${slot + 1} in the command line to focus it`}>{slot + 1}</span>}
                 <span className="amber mr-1 whitespace-nowrap">{asset ? display(asset) : 'NO ASSET'}</span>
+                {compact && tfs.length > 0 && <select value={tf} onChange={(e) => setTf(e.target.value)} aria-label="Timeframe" style={{ height: 18, padding: '0 2px' }}>{tfs.map((t) => <option key={t.id} value={t.id} disabled={polled && t.ms < 60_000}>{t.id}</option>)}</select>}
                 {tfs.length === 0 && <span className="dim">timeframes load with the server</span>}
-                {tfs.map((t) => <button key={t.id} className={`btn ${t.id === tf ? 'on' : ''}`} style={{ padding: '1px 4px' }} title={polled && t.ms < 60_000 ? 'Not available: this source has nothing finer than one minute' : t.native ? 'Exchange-native bars' : 'Built from trade ticks'} disabled={polled && t.ms < 60_000} onClick={() => setTf(t.id)}>{t.id}</button>)}
+                {!compact && tfs.map((t) => <button key={t.id} className={`btn ${t.id === tf ? 'on' : ''}`} style={{ padding: '1px 4px' }} title={polled && t.ms < 60_000 ? 'Not available: this source has nothing finer than one minute' : t.native ? 'Exchange-native bars' : 'Built from trade ticks'} disabled={polled && t.ms < 60_000} onClick={() => setTf(t.id)}>{t.id}</button>)}
                 <span className="w-px h-3 bg-line mx-1" />
                 {TYPES.map(([id, label]) => <button key={id} className={`btn ${view === 'chart' && type === id ? 'on' : ''}`} style={{ padding: '1px 4px' }} onClick={() => { setType(id); setView('chart'); }}>{label}</button>)}
-                <button className={`btn ${view === 'depth' ? 'on' : ''}`} style={{ padding: '1px 4px' }} disabled={polled} title={polled ? 'No order book for this instrument' : undefined} onClick={() => setView(view === 'depth' ? 'chart' : 'depth')}>DEPTH</button>
+                <button className={`btn ${view === 'depth' ? 'on' : ''}`} style={{ padding: '1px 4px' }} disabled={polled || compact} title={polled ? 'No order book for this instrument' : compact ? 'Depth view is available in the single-chart layout' : undefined} onClick={() => setView(view === 'depth' ? 'chart' : 'depth')}>DEPTH</button>
                 <span className="ml-auto flex items-center gap-1.5"><FeedBadge feeds={polled ? [status.source?.startsWith('twelvedata') ? 'twelvedata' : 'yahoo'] : view === 'depth' ? ['book'] : ['klines', 'trades']} /></span>
             </header>
-            <div className="flex items-center gap-1 h-[22px] shrink-0 px-1.5 border-b border-line overflow-hidden">
+            <div className="flex items-center gap-1 h-[22px] shrink-0 px-1.5 border-b border-line overflow-x-auto overflow-y-hidden noscroll">
                 {STUDY_IDS.map((id) => <button key={id} className={`btn ${studies.has(id) ? 'on' : ''}`} style={{ padding: '1px 4px' }} onClick={() => toggle(id)}>{STUDY_LABELS[id]}</button>)}
                 <button className={`btn ${profile ? 'on' : ''}`} style={{ padding: '1px 4px' }} title="Volume profile of the visible bars, with point of control" onClick={() => setProfile(!profile)}>VPVR</button>
                 <button className={`btn ${showLiq ? 'on' : ''}`} style={{ padding: '1px 4px' }} title="Liquidation clusters from received liquidation events" onClick={() => setShowLiq(!showLiq)}>LIQ</button>
@@ -231,11 +242,11 @@ export function ChartPanel() {
                 {view === 'chart' && (
                     <div className="absolute left-1.5 top-1 pointer-events-none leading-[14px]">
                         <div ref={legend} className="whitespace-pre h-[14px]" />
-                        <div className="whitespace-nowrap">
+                        {!compact && <div className="whitespace-nowrap">
                             <span className="dim">OI </span>{oiN ? <span>${fCompact(oi)} <span className="dim">({oiN} venue{oiN > 1 ? 's' : ''})</span></span> : <span className="dim">no open-interest feed connected</span>}
                             <span className="dim">  FUNDING </span>{fund.length ? fund.map((f) => <span key={f.venue} className={D(f.fundingRate!).gte(0) ? 'up' : 'down'}>{f.venue} {fPct(D(f.fundingRate!).times(100), 4)} </span>) : <span className="dim">no funding feed connected</span>}
-                        </div>
-                        {showLiq && <div className="whitespace-nowrap"><span className="dim">LIQ </span>{liq.length ? <span>{liq.length} events · ${fCompact(liq.reduce((a, l) => a.plus(l.usd), ZERO))} <span className="dim">(right-edge marks: red = longs liquidated, green = shorts)</span></span> : <span className="dim">{liqFeed ? 'no liquidation events received for this asset yet' : 'no liquidation feed connected'}</span>}</div>}
+                        </div>}
+                        {!compact && showLiq && <div className="whitespace-nowrap"><span className="dim">LIQ </span>{liq.length ? <span>{liq.length} events · ${fCompact(liq.reduce((a, l) => a.plus(l.usd), ZERO))} <span className="dim">(right-edge marks: red = longs liquidated, green = shorts)</span></span> : <span className="dim">{liqFeed ? 'no liquidation events received for this asset yet' : 'no liquidation feed connected'}</span>}</div>}
                     </div>
                 )}
             </div>

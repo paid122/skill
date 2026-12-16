@@ -105,7 +105,7 @@ function OrderFlow() {
         const set = (bar: HTMLDivElement | null, txt: HTMLSpanElement | null, buy: typeof ZERO, sell: typeof ZERO, label: string, none: string) => {
             const tot = buy.plus(sell);
             if (bar) bar.style.width = tot.isZero() ? '0' : `${buy.div(tot).times(100).toFixed(1)}%`;
-            if (bar?.parentElement) bar.parentElement.style.background = tot.isZero() ? '#0A0D12' : '#FF1744';
+            if (bar?.parentElement) bar.parentElement.style.background = tot.isZero() ? 'var(--color-bg)' : '#FF1744';
             if (txt) txt.textContent = tot.isZero() ? none : `${buy.div(tot).times(100).toFixed(1)}% / ${sell.div(tot).times(100).toFixed(1)}%  ${label}`;
         };
         const paint = () => {

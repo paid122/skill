@@ -9,7 +9,7 @@ const BASE_CHANNELS = ['tickers', 'top', 'feeds', 'intel', 'exec'];
 let gateway: Gateway | null = null;
 let started = false;
 let assetChannels: string[] = [];
-let barChannel: string | null = null;
+let barChannels: string[] = [];
 let pendingAccount: AccountSnapshot | null = null, accountTimer: ReturnType<typeof setTimeout> | null = null;
 
 function onMessage(m: ServerMsg) {
@@ -74,16 +74,19 @@ async function loadSnapshot(): Promise<boolean> {
 
 function syncSubscriptions() {
     if (!gateway) return;
-    const { asset, tf } = useStore.getState();
+    const { asset } = useStore.getState();
     const want: string[] = asset ? [bookChannel(asset), tradesChannel(asset)] : [];
     const stale = assetChannels.filter((c) => !want.includes(c));
     if (stale.length) { gateway.unsubscribe(stale); live.clearAsset(); }
     gateway.subscribe(want);
     assetChannels = want;
-    const bc = asset ? barsChannel(asset, tf) : null;
-    if (barChannel && barChannel !== bc) gateway.unsubscribe([barChannel]);
-    if (bc) gateway.subscribe([bc]);
-    barChannel = bc;
+    // One bar stream per visible chart.
+    const { slots, layout } = useStore.getState();
+    const bars = [...new Set(slots.slice(0, layout).filter((s) => s.asset).map((s) => barsChannel(s.asset!, s.tf)))];
+    const gone = barChannels.filter((c) => !(bars as string[]).includes(c));
+    if (gone.length) gateway.unsubscribe(gone);
+    gateway.subscribe(bars);
+    barChannels = bars;
 }
 
 export function startSession() {
@@ -104,5 +107,5 @@ export function startSession() {
     gateway.subscribe(BASE_CHANNELS);
     gateway.start();
     void boot();
-    useStore.subscribe((st, prev) => { if (st.asset !== prev.asset || st.tf !== prev.tf) syncSubscriptions(); });
+    useStore.subscribe((st, prev) => { if (st.asset !== prev.asset || st.slots !== prev.slots || st.layout !== prev.layout) syncSubscriptions(); });
 }

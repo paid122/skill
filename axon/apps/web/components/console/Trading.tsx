@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { D, ZERO, display, quant, type AccountSnapshot } from '@axon/core';
 import { api, errText } from '@/lib/api';
 import { fDateTime, fNum, fPct, fPrice, fQty, fSigned, fTime, numOrNull, signClass } from '@/lib/format';
+import { palette } from '@/lib/theme';
 import { useStore } from '@/lib/store';
 import { Empty } from '../ui';
 
@@ -132,7 +133,7 @@ export function Curve({ points, color = '#4DA3FF', base, height = 90 }: { points
             const v = points.map((p) => Number(p.v)), b = base === undefined ? null : Number(base);
             const lo = Math.min(...v, ...(b === null ? [] : [b])), hi = Math.max(...v, ...(b === null ? [] : [b])), span = hi - lo || 1;
             const X = (i: number) => (i / (v.length - 1)) * (W - 2) + 1, Y = (y: number) => H - 3 - ((y - lo) / span) * (H - 6);
-            if (b !== null) { ctx.strokeStyle = '#1E2638'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(0, Y(b)); ctx.lineTo(W, Y(b)); ctx.stroke(); ctx.setLineDash([]); }
+            if (b !== null) { ctx.strokeStyle = palette().line; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(0, Y(b)); ctx.lineTo(W, Y(b)); ctx.stroke(); ctx.setLineDash([]); }
             ctx.strokeStyle = color; ctx.lineWidth = 1.2; ctx.beginPath();
             v.forEach((y, i) => { if (i) ctx.lineTo(X(i), Y(y)); else ctx.moveTo(X(i), Y(y)); });
             ctx.stroke();

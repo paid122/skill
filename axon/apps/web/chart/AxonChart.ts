@@ -88,6 +88,7 @@ export class AxonChart {
     setCalcInfo(fn: (p: PositionCalc) => string[]) { this.calcInfo = fn; }
     /** Shown centred when there are no bars (loading / disconnected / error). */
     setMessage(m: string | null) { this.message = m; this.request(); }
+    setTheme(t: Theme) { this.theme = t; this.request(); }
 
     setData(bars: CBar[], tfMs: number, keepView = false) {
         this.bars = bars;

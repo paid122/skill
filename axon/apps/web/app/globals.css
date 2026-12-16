@@ -12,28 +12,44 @@
   --color-dim: #6B7689;
   --color-info: #4DA3FF;
   --color-warn: #FFD23F;
+  --color-hover: #1a2030;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
+/* Black terminal scheme (lib/theme.ts holds the same values for the canvases). */
+:root[data-theme="bbg"] {
+  --color-bg: #000000; --color-panel: #000000; --color-panel2: #0c0c0c; --color-line: #2e2e2e;
+  --color-text: #F2F2F2; --color-dim: #C28A2E; --color-amber: #FFA028; --color-info: #3DA5FF; --color-hover: #1c1c1c;
+}
+:root[data-theme="bbg"] body { font-weight: 500; }
 
-html, body { height: 100%; margin: 0; overflow: hidden; background: #0A0D12; color: #C9D1E0; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: var(--color-bg); color: var(--color-text); }
 body { font-family: var(--font-mono); font-size: 11px; line-height: 1.35; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
-* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #1E2638 transparent; }
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--color-line) transparent; }
 ::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-thumb { background: #1E2638; }
+::-webkit-scrollbar-thumb { background: var(--color-line); }
+.noscroll { scrollbar-width: none; } .noscroll::-webkit-scrollbar { display: none; }
 button { font: inherit; color: inherit; cursor: pointer; }
-input, select { font: inherit; color: inherit; background: #0A0D12; border: 1px solid #1E2638; padding: 2px 4px; min-width: 0; outline: none; border-radius: 0; }
-input:focus, select:focus { border-color: #FF9F1C; }
+input, select { font: inherit; color: inherit; background: var(--color-bg); border: 1px solid var(--color-line); padding: 2px 4px; min-width: 0; outline: none; border-radius: 0; }
+input:focus, select:focus { border-color: var(--color-amber); }
 table { border-collapse: collapse; table-layout: fixed; width: 100%; }
-th { font-weight: 400; color: #6B7689; text-align: right; position: sticky; top: 0; background: #141822; z-index: 1; white-space: nowrap; }
+th { font-weight: 400; color: var(--color-dim); text-align: right; position: sticky; top: 0; background: var(--color-panel); z-index: 1; white-space: nowrap; }
 th, td { padding: 1px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; height: 18px; }
 td { text-align: right; }
 th.l, td.l { text-align: left; }
-tbody tr:hover { background: #1a2030; }
-.btn { border: 1px solid #1E2638; background: #10141c; padding: 1px 6px; height: 18px; line-height: 14px; white-space: nowrap; }
-.btn:hover { border-color: #6B7689; }
-.btn.on { border-color: #FF9F1C; color: #FF9F1C; }
+tbody tr:hover { background: var(--color-hover); }
+.btn { border: 1px solid var(--color-line); background: var(--color-panel2); padding: 1px 6px; height: 18px; line-height: 14px; white-space: nowrap; }
+.btn:hover { border-color: var(--color-dim); }
+.btn.on { border-color: var(--color-amber); color: var(--color-amber); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
-.up { color: #00E676; } .down { color: #FF1744; } .dim { color: #6B7689; } .amber { color: #FF9F1C; } .warn { color: #FFD23F; }
+.up { color: #00E676; } .down { color: #FF1744; } .dim { color: var(--color-dim); } .amber { color: var(--color-amber); } .warn { color: #FFD23F; }
 .badge { display: inline-block; border: 1px solid currentColor; padding: 0 4px; height: 15px; line-height: 13px; font-size: 10px; white-space: nowrap; }
+kbd { border: 1px solid var(--color-line); background: var(--color-panel2); padding: 0 4px; color: var(--color-amber); }
 @keyframes toast-in { from { transform: translateX(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* A price that just changed flashes its background; nothing moves. */
+@keyframes flash-up { from { background: rgba(0, 230, 118, .45); } to { background: transparent; } }
+@keyframes flash-down { from { background: rgba(255, 23, 68, .45); } to { background: transparent; } }
+.flash-up { animation: flash-up .7s ease-out; } .flash-down { animation: flash-down .7s ease-out; }
+@keyframes tape { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.tape { display: inline-flex; white-space: nowrap; animation: tape var(--tape-s, 120s) linear infinite; will-change: transform; }
+.tape:hover { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

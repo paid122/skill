@@ -20,6 +20,7 @@ export function OrderTicket() {
     useEffect(() => {
         if (!prefill) return;
         if (prefill.side) setSide(prefill.side);
+        if (prefill.qty) { setQty(prefill.qty); setUsd(''); }
         if (prefill.limitPrice) { setLimit(prefill.limitPrice); setType('limit'); }
         if (prefill.stopLoss !== undefined) setStop(prefill.stopLoss);
         if (prefill.takeProfit !== undefined) setTarget(prefill.takeProfit);
@@ -84,8 +85,8 @@ export function OrderTicket() {
                     </span>
                 </div>
                 <div className="grid grid-cols-2 gap-px">
-                    <button className="h-[20px] border" style={side === 'buy' ? { background: '#00E676', color: '#0A0D12', borderColor: '#00E676' } : { borderColor: '#1E2638', color: '#6B7689' }} onClick={() => setSide('buy')} aria-pressed={side === 'buy'}>BUY / LONG</button>
-                    <button className="h-[20px] border" style={side === 'sell' ? { background: '#FF1744', color: '#fff', borderColor: '#FF1744' } : { borderColor: '#1E2638', color: '#6B7689' }} onClick={() => setSide('sell')} aria-pressed={side === 'sell'}>SELL / SHORT</button>
+                    <button className="h-[20px] border" style={side === 'buy' ? { background: '#00E676', color: '#0A0D12', borderColor: '#00E676' } : { borderColor: 'var(--color-line)', color: 'var(--color-dim)' }} onClick={() => setSide('buy')} aria-pressed={side === 'buy'}>BUY / LONG</button>
+                    <button className="h-[20px] border" style={side === 'sell' ? { background: '#FF1744', color: '#fff', borderColor: '#FF1744' } : { borderColor: 'var(--color-line)', color: 'var(--color-dim)' }} onClick={() => setSide('sell')} aria-pressed={side === 'sell'}>SELL / SHORT</button>
                 </div>
                 <div className="grid grid-cols-2 gap-x-2 gap-y-[3px]">
                     <F label="QTY"><input className="w-full text-right" inputMode="decimal" value={qty} onChange={(e) => { setQty(e.target.value); setUsd(''); }} placeholder="0.00" aria-label="Quantity" /></F>
