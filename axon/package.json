@@ -1,0 +1,28 @@
+{
+  "name": "axon",
+  "private": true,
+  "version": "0.1.0",
+  "description": "AXON: AI-native crypto market intelligence and quantitative trading terminal.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev -w @axon/server",
+    "dev:web": "npm run dev -w @axon/web",
+    "build": "npm run build -w @axon/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint packages apps",
+    "test": "vitest run",
+    "migrate": "npm run migrate -w @axon/server"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "vitest": "^3.2.4",
+    "eslint": "^9.0.0",
+    "typescript-eslint": "^8.0.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
