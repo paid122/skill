@@ -161,3 +161,16 @@ applies to the exchanges, agents and live trading, and these instruments sit bes
 - **A45. Gentler Yahoo use.** Chart history from Yahoo is cached (1 to 10 minutes by timeframe) and live
   bars are refreshed one chart per 8 s, so several open charts do not multiply requests. If Yahoo refuses,
   the last real bars are served and labelled with their age; nothing is invented.
+- **A46. Scanner.** `SCAN` checks every instrument against fixed conditions (RSI below 30 or above 70,
+  20-day breakout or breakdown, 50/200-day trend and crosses, volume over twice its 20-day average,
+  within 3% of the highest or lowest close loaded) on closed daily bars from the real providers. The rules
+  live in `packages/core/src/screen.ts`. They describe past bars and predict nothing. Daily history is
+  fetched one instrument at a time and cached for 15 minutes in the browser.
+- **A47. Briefing.** `BRIEF` writes a plain-English summary of one instrument from those same numbers,
+  the 60-day correlations and the agents' current signals. It is assembled by code from templates, not
+  written by a language model, and says so on screen. "PLAN A LONG/SHORT" only fills the ticket with a
+  stop 1.5 average true ranges away and a target twice as far; 1.5 and 2 are a convention, not a finding.
+- **A48. Size by risk.** `RISK %` in the ticket sets quantity to equity times risk% divided by the
+  distance from entry to stop, rounded down to 6 decimals, in decimal arithmetic. It ignores fees and
+  slippage, so the real loss at the stop is slightly larger. The deterministic risk engine still checks
+  the resulting order and can reject it.

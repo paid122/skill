@@ -5,7 +5,7 @@ import { startSession } from '@/lib/session';
 import { startAlerts } from '@/lib/alerts';
 import { useStore, type ConsoleTab } from '@/lib/store';
 import { CommandBar } from './CommandBar';
-import { Help, Overview } from './Overlays';
+import { Brief, Help, Overview } from './Overlays';
 import { Tape } from './Tape';
 import { ChartPanel } from './ChartPanel';
 import { Console } from './Console';
@@ -74,6 +74,7 @@ export function Terminal() {
             <ErrorBoundary name="Ticker tape"><Tape /></ErrorBoundary>
             {overlay === 'overview' && <ErrorBoundary name="Overview"><Overview /></ErrorBoundary>}
             {overlay === 'help' && <Help />}
+            {overlay === 'brief' && <ErrorBoundary name="Briefing"><Brief /></ErrorBoundary>}
             <Toasts />
         </div>
     );

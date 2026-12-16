@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState, type ReactNode } from 'react';
-import { D, display, quant, type AssetId, type Decimal } from '@axon/core';
-import { api, errText } from '@/lib/api';
+import { D, display, quant, screenDaily, type AssetId, type DailyScreen, type Decimal } from '@axon/core';
+import { buildBrief, type BriefLine, type Peer } from '@/lib/brief';
+import { loadDaily } from '@/lib/daily';
 import { fPct, fPrice, signClass } from '@/lib/format';
 import { useNow } from '@/lib/hooks';
 import { live } from '@/lib/live';
@@ -71,25 +72,15 @@ function Sessions() {
 // ───────── correlations ─────────
 const CORR_PICK = ['CRYPTO:BTC-USDT', 'CRYPTO:ETH-USDT', 'CRYPTO:SOL-USDT', 'CRYPTO:PAXG-USDT', 'FUT:GC-USD', 'FUT:SI-USD', 'FUT:CL-USD', 'FUT:ES-USD', 'FUT:NQ-USD', 'FX:EUR-USD', 'FX:GBP-USD'];
 const DAYS = 60;
-let corrCache: { at: number; ids: AssetId[]; closes: Map<AssetId, Map<number, Decimal>>; failed: string[] } | null = null;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-/** Daily closes for each asset, fetched one at a time so a polled provider is not hammered. Cached for 15 minutes. */
-async function loadCloses(ids: AssetId[], progress: (n: number) => void) {
-    if (corrCache && Date.now() - corrCache.at < 15 * 60_000 && ids.every((x) => corrCache!.ids.includes(x))) return corrCache;
-    const closes = new Map<AssetId, Map<number, Decimal>>(), failed: string[] = [];
-    for (const [i, id] of ids.entries()) {
-        try {
-            const h = await api.history(id, '1D', 150);
-            closes.set(id, new Map(h.bars.filter((b) => b.closed).map((b) => [b.t, D(b.c)])));
-        } catch (e) { failed.push(`${display(id)}: ${errText(e)}`); }
-        progress(i + 1);
-        await sleep(350);
-    }
-    corrCache = { at: Date.now(), ids, closes, failed };
-    return corrCache;
+type Closes = { closes: Map<AssetId, Map<number, Decimal>>; failed: string[] };
+async function loadCloses(ids: AssetId[], progress: (n: number) => void): Promise<Closes> {
+    const d = await loadDaily(ids, progress);
+    const closes = new Map<AssetId, Map<number, Decimal>>();
+    for (const [id, bars] of d.bars) closes.set(id, new Map(bars.filter((x) => x.closed).map((x) => [x.t, D(x.c)])));
+    return { closes, failed: d.failed };
 }
 /** Correlation of daily returns over the days both instruments traded (crypto trades weekends, the others do not). */
-function pairCorr(a: Map<number, Decimal> | undefined, b: Map<number, Decimal> | undefined): { r: Decimal; n: number } | null {
+export function pairCorr(a: Map<number, Decimal> | undefined, b: Map<number, Decimal> | undefined): { r: Decimal; n: number } | null {
     if (!a || !b) return null;
     const ts = [...a.keys()].filter((t) => b.has(t)).sort((x, y) => x - y).slice(-(DAYS + 1));
     if (ts.length < 20) return null;
@@ -102,7 +93,7 @@ function Correlations() {
     const universe = useStore((s) => s.universe);
     const ids = CORR_PICK.filter((x): x is AssetId => universe.includes(x as AssetId));
     const key = ids.join(',');
-    const [data, setData] = useState<typeof corrCache>(null), [done, setDone] = useState(0);
+    const [data, setData] = useState<Closes | null>(null), [done, setDone] = useState(0);
     useEffect(() => {
         let dead = false;
         if (!ids.length) return;
@@ -143,6 +134,56 @@ export function Overview() {
     );
 }
 
+// ───────── briefing ─────────
+function closesOf(bars: { t: number; c: string; closed: boolean }[]) { return new Map(bars.filter((x) => x.closed).map((x) => [x.t, D(x.c)])); }
+export function Brief() {
+    const asset = useStore((s) => s.asset), universe = useStore((s) => s.universe), setOverlay = useStore((s) => s.setOverlay), prefill = useStore((s) => s.prefillTicket);
+    const signals = useStore((s) => s.signals), hyps = useStore((s) => s.hypotheses);
+    const [st, setSt] = useState<{ id: AssetId; screen: DailyScreen | null; peers: Peer[]; error: string | null } | null>(null);
+    useNow(2000);
+    useEffect(() => {
+        let dead = false;
+        if (!asset) return;
+        setSt(null);
+        const others = CORR_PICK.filter((x): x is AssetId => x !== asset && universe.includes(x as AssetId));
+        void loadDaily([asset, ...others]).then((d) => {
+            if (dead) return;
+            const mine = d.bars.get(asset);
+            if (!mine) { setSt({ id: asset, screen: null, peers: [], error: d.failed[0] ?? 'No daily history.' }); return; }
+            const a = closesOf(mine), peers: Peer[] = [];
+            for (const o of others) { const b = d.bars.get(o); const c = b ? pairCorr(a, closesOf(b)) : null; if (c) peers.push({ id: o, r: c.r, n: c.n }); }
+            const screen = screenDaily(mine);
+            setSt({ id: asset, screen, peers, error: screen ? null : 'Fewer than 30 closed daily bars, which is too little to describe.' });
+        });
+        return () => { dead = true; };
+    }, [asset, universe]);
+    const t = asset ? live.tickers.get(asset) : undefined;
+    const lines: BriefLine[] = st?.screen && asset === st.id ? buildBrief(asset, st.screen, t, st.peers, Object.values(signals), hyps) : [];
+    const plan = (side: 'buy' | 'sell') => {
+        const last = t ? D(t.last) : null, atr = st?.screen?.atr;
+        if (!last || !atr) return;
+        const d = atr.times(1.5), dp = Math.max(0, -Math.floor(Math.log10(atr.toNumber())) + 1); // decimals for display rounding only
+        prefill({ side, stopLoss: (side === 'buy' ? last.minus(d) : last.plus(d)).toDecimalPlaces(dp).toFixed(), takeProfit: (side === 'buy' ? last.plus(d.times(2)) : last.minus(d.times(2))).toDecimalPlaces(dp).toFixed() });
+        setOverlay(null);
+    };
+    return (
+        <Shell title={`Briefing: ${asset ? display(asset) : ''}`} onClose={() => setOverlay(null)}>
+            {!asset ? <span className="dim">No instrument selected.</span> : !st || st.id !== asset ? <span className="dim">Reading daily history…</span> : st.error ? <span className="warn">{st.error}</span> : (
+                <div className="max-w-[900px] text-[12px] leading-[17px]">
+                    <table className="brief"><tbody>{lines.map((l) => (
+                        <tr key={l.head}><td className="l amber align-top whitespace-nowrap pr-3" style={{ width: 110 }}>{l.head}</td><td className={`l whitespace-normal ${l.tone ?? ''}`} style={{ height: 'auto', paddingBottom: 6 }}>{l.text}</td></tr>
+                    ))}</tbody></table>
+                    {st.screen?.atr && t && <div className="mt-2 flex items-center gap-2 flex-wrap">
+                        <span className="dim">Fill the order ticket with a stop 1.5 typical days away and a target twice as far:</span>
+                        <button className="btn up" onClick={() => plan('buy')}>PLAN A LONG</button><button className="btn down" onClick={() => plan('sell')}>PLAN A SHORT</button>
+                    </div>}
+                    <div className="dim mt-2 whitespace-normal">Computed from {st.screen?.bars} closed daily bars and live state; no language model wrote this and none of it is a forecast or advice. The buttons only fill in the ticket: enter RISK % there to size the trade, and the risk engine still decides.</div>
+                </div>
+            )}
+        </Shell>
+    );
+}
+
 const K = ({ children }: { children: ReactNode }) => <kbd>{children}</kbd>;
 export function Help() {
     const setOverlay = useStore((s) => s.setOverlay);
@@ -154,6 +195,8 @@ export function Help() {
         ['GRID 4', 'Show 1, 2, 4 or 6 charts. Type a chart number (1–6) to make that chart the active one.'],
         ['THEME BLACK', 'Black terminal colours. THEME AXON switches back; THEME alone toggles.'],
         ['OVW', 'Market overview: movers, sessions, correlations.'],
+        ['SCAN  SCAN OVERSOLD', 'Scanner: every instrument checked for oversold, breakout, trend and volume conditions on daily bars.'],
+        ['BRIEF  BRIEF GOLD', 'Plain-English briefing for an instrument: trend, momentum, levels, typical daily move, what it moves with.'],
         ['POS  ORD  HIST  PNL', 'Console tabs: positions, orders, trade history, P&L.'],
         ['RISK  AUD  AGT  RES  MEM  LAT  ALERTS', 'Console tabs: risk, audit, agent logs, research, memory, latency, alerts.'],
     ];

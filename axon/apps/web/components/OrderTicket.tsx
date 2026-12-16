@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { D, Decimal, display, parseNum, type OrderTicket as Ticket, type RiskDecision, isCrypto } from '@axon/core';
+import { D, Decimal, display, parseNum, sizeByRisk, type OrderTicket as Ticket, type RiskDecision, isCrypto } from '@axon/core';
 import { api, errText } from '@/lib/api';
 import { fNum, fPrice, isPositive, numOrNull } from '@/lib/format';
 import { live } from '@/lib/live';
@@ -10,9 +10,10 @@ import { LiveText, Panel } from './ui';
 const F = ({ label, children }: { label: string; children: React.ReactNode }) => <label className="flex items-center gap-1.5"><span className="dim w-[52px] shrink-0">{label}</span>{children}</label>;
 
 export function OrderTicket() {
+    const equity = useStore((s) => s.account?.equity ?? null);
     const asset = useStore((s) => s.asset), mode = useStore((s) => s.boot?.mode), conn = useStore((s) => s.conn), prefill = useStore((s) => s.ticketPrefill), circuit = useStore((s) => s.circuit), toast = useStore((s) => s.toast);
     const [side, setSide] = useState<'buy' | 'sell'>('buy'), [type, setType] = useState<'market' | 'limit'>('market');
-    const [qty, setQty] = useState(''), [usd, setUsd] = useState(''), [limit, setLimit] = useState(''), [stop, setStop] = useState(''), [target, setTarget] = useState('');
+    const [qty, setQty] = useState(''), [usd, setUsd] = useState(''), [limit, setLimit] = useState(''), [stop, setStop] = useState(''), [target, setTarget] = useState(''), [riskPct, setRiskPct] = useState('');
     const [preview, setPreview] = useState<{ decision: RiskDecision | null; error: string | null; pending: boolean }>({ decision: null, error: null, pending: false });
     const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null), [busy, setBusy] = useState(false);
     const seq = useRef(0);
@@ -49,10 +50,26 @@ export function OrderTicket() {
     }, [ticketJson, conn]);
 
     const sizeByUsd = (v: string) => {
-        setUsd(v);
+        setUsd(v); setRiskPct('');
         const u = parseNum(v.trim()), px = type === 'limit' && isPositive(limit) ? D(limit) : parseNum(asset ? live.tickers.get(asset)?.last : null);
         if (u && u.gt(0) && px && px.gt(0)) setQty(u.div(px).toDecimalPlaces(6, Decimal.ROUND_DOWN).toFixed());
     };
+    const entryPx = () => (type === 'limit' && isPositive(limit) ? numOrNull(limit) && D(numOrNull(limit)!) : parseNum(asset ? live.tickers.get(asset)?.last : null)) || null;
+    // Size by risk: quantity that loses RISK % of equity if price goes from entry to the stop.
+    const riskQty = (() => {
+        const p = parseNum(riskPct.trim()), e = entryPx(), st = numOrNull(stop), eq = parseNum(equity);
+        return p && e && st && eq ? sizeByRisk(eq, p, e, D(st), side) : null;
+    })();
+    const riskQtyStr = riskQty ? riskQty.toDecimalPlaces(6, Decimal.ROUND_DOWN).toFixed() : null;
+    useEffect(() => { if (riskPct.trim() && riskQtyStr && D(riskQtyStr).gt(0)) { setQty(riskQtyStr); setUsd(''); } }, [riskQtyStr, riskPct]);
+    const plan = (() => {
+        const e = entryPx(), st = numOrNull(stop), q = numOrNull(qty), tg = numOrNull(target), eq = parseNum(equity);
+        if (!e || !st) return null;
+        const dist = side === 'buy' ? e.minus(D(st)) : D(st).minus(e);
+        if (dist.lte(0)) return { bad: `For a ${side === 'buy' ? 'BUY the stop must be below' : 'SELL the stop must be above'} the entry price.` };
+        const loss = q ? dist.times(D(q)) : null, rew = tg ? (side === 'buy' ? D(tg).minus(e) : e.minus(D(tg))) : null;
+        return { text: `${loss ? `Stop loses $${fNum(loss)}${eq && eq.gt(0) ? ` (${loss.div(eq).times(100).toFixed(2)}%)` : ''}` : `Stop ${dist.div(e).times(100).toFixed(2)}% away`}${rew ? (rew.gt(0) ? `, target ${rew.div(dist).toFixed(1)}x risk` : ', target on wrong side') : ''}` };
+    })();
     const submit = async () => {
         if (!ticketJson) return;
         if (mode === 'LIVE_TRADING' && !window.confirm(`LIVE TRADING: send a real ${side.toUpperCase()} order for ${qty} ${display(asset!)}?`)) return;
@@ -89,14 +106,15 @@ export function OrderTicket() {
                     <button className="h-[20px] border" style={side === 'sell' ? { background: '#FF1744', color: '#fff', borderColor: '#FF1744' } : { borderColor: 'var(--color-line)', color: 'var(--color-dim)' }} onClick={() => setSide('sell')} aria-pressed={side === 'sell'}>SELL / SHORT</button>
                 </div>
                 <div className="grid grid-cols-2 gap-x-2 gap-y-[3px]">
-                    <F label="QTY"><input className="w-full text-right" inputMode="decimal" value={qty} onChange={(e) => { setQty(e.target.value); setUsd(''); }} placeholder="0.00" aria-label="Quantity" /></F>
+                    <F label="QTY"><input className="w-full text-right" inputMode="decimal" value={qty} onChange={(e) => { setQty(e.target.value); setUsd(''); setRiskPct(''); }} placeholder="0.00" aria-label="Quantity" /></F>
                     <F label="≈ USD"><input className="w-full text-right" inputMode="decimal" value={usd} onChange={(e) => sizeByUsd(e.target.value)} placeholder="size by $" aria-label="Size by USD" title="Fills quantity from a dollar amount at the last (or limit) price" /></F>
                     <F label="LIMIT"><input className="w-full text-right" inputMode="decimal" value={type === 'limit' ? limit : ''} onChange={(e) => setLimit(e.target.value)} disabled={type !== 'limit'} placeholder={type === 'limit' ? 'price' : 'market'} aria-label="Limit price" /></F>
-                    <span />
+                    <F label="RISK %"><input className="w-full text-right" inputMode="decimal" value={riskPct} onChange={(e) => setRiskPct(e.target.value)} placeholder="size by risk" aria-label="Risk percent" title="With a stop set: fills quantity so that hitting the stop loses this percentage of your equity. 1 is a common choice." /></F>
                     <F label="STOP"><input className="w-full text-right" inputMode="decimal" value={stop} onChange={(e) => setStop(e.target.value)} placeholder="optional" aria-label="Stop loss" /></F>
                     <F label="TARGET"><input className="w-full text-right" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="optional" aria-label="Take profit" /></F>
                 </div>
-                <div className="border border-line bg-bg px-1.5 py-[2px] h-[84px] shrink-0 overflow-y-auto whitespace-normal break-words text-[10.5px] leading-[13px]">
+                <div className={`h-[13px] shrink-0 text-[10.5px] leading-[13px] whitespace-nowrap overflow-hidden text-ellipsis ${plan && 'bad' in plan ? 'warn' : 'dim'}`} title={plan ? ('bad' in plan ? plan.bad : plan.text) : undefined}>{plan ? ('bad' in plan ? plan.bad : plan.text) : riskPct.trim() ? 'RISK % needs a stop price to size from.' : 'Set a stop to see what the trade risks.'}</div>
+                <div className="border border-line bg-bg px-1.5 py-[2px] h-[70px] shrink-0 overflow-y-auto whitespace-normal break-words text-[10.5px] leading-[13px]">
                     <span className="dim">RISK PREVIEW </span>
                     {problems.length > 0 ? <span className="warn">{problems.join(' ')}</span>
                         : !ready ? <span className="dim">Enter a quantity to check the order against the risk limits.</span>

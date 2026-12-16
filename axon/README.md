@@ -49,6 +49,9 @@ Press `/` (or Ctrl+K) and type: `GOLD 4H`, `BTC BUY 0.01` (fills the ticket only
 `GRID 4`, `THEME BLACK`, `OVW`, `RISK`, `HELP`. F1 help, F2 market overview, F3 positions, F4 orders,
 F6 trades, F7 P&L, F8 risk, F9 ticket quantity. Type a chart number (1 to 6) to make it the active chart.
 
+`SCAN` (or `SCAN OVERSOLD`) screens every instrument on daily bars; `BRIEF GOLD` explains one instrument in
+plain English; `RISK %` in the order ticket sizes a trade from its stop.
+
 ## Checks
 
 ```bash

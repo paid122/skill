@@ -8,14 +8,14 @@ import type { ConnState } from './gateway';
 import { applyTheme, savedTheme, type ThemeId } from './theme';
 
 export interface Toast { id: string; level: 'info' | 'warn' | 'critical' | 'ok'; title: string; message: string; ts: number }
-export type ConsoleTab = 'positions' | 'orders' | 'trades' | 'pnl' | 'latency' | 'agents' | 'audit' | 'research' | 'risk' | 'memory' | 'alerts';
+export type ConsoleTab = 'positions' | 'orders' | 'trades' | 'pnl' | 'latency' | 'agents' | 'audit' | 'research' | 'risk' | 'memory' | 'alerts' | 'scan';
 export type Layout = 1 | 2 | 4 | 6;
 export const LAYOUTS: Layout[] = [1, 2, 4, 6];
 export const SLOTS = 6;
 export interface ChartSlot { asset: AssetId | null; tf: string }
 /** A price level the operator wants to hear about. Checked in this browser against live prices. */
 export interface PriceAlert { id: string; assetId: AssetId; price: string; dir: 'above' | 'below'; createdAt: number; firedAt: number | null; firedPrice: string | null }
-export type Overlay = null | 'overview' | 'help';
+export type Overlay = null | 'overview' | 'help' | 'brief';
 
 const CAP = { signalsLog: 300, hypotheses: 60, largeTrades: 200, liquidations: 500, alerts: 100, fills: 300, trades: 500, audit: 500, orders: 300 };
 const cap = <T,>(xs: T[], n: number) => (xs.length > n ? xs.slice(0, n) : xs);
@@ -35,7 +35,7 @@ interface S {
     largeTrades: LargeTrade[]; liquidations: Liquidation[]; alerts: Alert[]; research: ResearchReport[];
     account: AccountSnapshot | null; orders: Order[]; fills: Fill[]; trades: ClosedTrade[]; audit: AuditEvent[];
     latency: LatencyStats | null; circuit: CircuitState | null; limits: RiskLimits | null; autoTrade: boolean; automationFrozen: boolean;
-    toasts: Toast[]; tab: ConsoleTab;
+    toasts: Toast[]; tab: ConsoleTab; scanFilter: string;
     /** Prices pushed from the chart into the order ticket. */
     ticketPrefill: { stopLoss?: string; takeProfit?: string; limitPrice?: string; side?: 'buy' | 'sell'; qty?: string; n: number } | null;
 
@@ -47,7 +47,7 @@ interface S {
     setAccount(a: AccountSnapshot): void; upsertOrder(o: Order): void; addFill(f: Fill): void; addTrade(t: ClosedTrade): void; addAudit(e: AuditEvent): void;
     setLatency(l: LatencyStats): void; setCircuit(c: CircuitState, frozen: boolean): void; setLimits(l: RiskLimits): void; setAutoTrade(a: boolean): void;
     setActive(i: number): void; setLayout(l: Layout): void; setSlot(i: number, p: Partial<ChartSlot>): void;
-    setTheme(t: ThemeId): void; setOverlay(o: Overlay): void;
+    setTheme(t: ThemeId): void; setOverlay(o: Overlay): void; setScanFilter(f: string): void;
     addPriceAlert(a: Omit<PriceAlert, 'id' | 'createdAt' | 'firedAt' | 'firedPrice'>): void; removePriceAlert(id: string): void; firePriceAlert(id: string, price: string): void; loadClientState(): void;
     toast(t: Omit<Toast, 'id' | 'ts'>): void; dismissToast(id: string): void; prefillTicket(p: Omit<NonNullable<S['ticketPrefill']>, 'n'>): void;
 }
@@ -70,7 +70,7 @@ export const useStore = create<S>((set, get) => ({
     feeds: [], deriv: [], onchain: null, signals: {}, signalLog: [], hypotheses: [], news: [], newsLive: false,
     largeTrades: [], liquidations: [], alerts: [], research: [],
     account: null, orders: [], fills: [], trades: [], audit: [], latency: null, circuit: null, limits: null, autoTrade: false, automationFrozen: false,
-    toasts: [], tab: 'positions', ticketPrefill: null,
+    toasts: [], tab: 'positions', scanFilter: 'ALL', ticketPrefill: null,
 
     setBoot: (b) => {
         const cur = get().asset, saved = savedAsset();
@@ -114,6 +114,7 @@ export const useStore = create<S>((set, get) => ({
     setLayout: (layout) => { const st = get(); save('axon:layout', String(layout)); if (st.active >= layout) { const s = st.slots[0]; set({ layout, active: 0, asset: s.asset, tf: s.tf }); } else set({ layout }); },
     setTheme: (theme) => { applyTheme(theme); set({ theme }); },
     setOverlay: (overlay) => set({ overlay }),
+    setScanFilter: (scanFilter) => set({ scanFilter }),
     addPriceAlert: (a) => { const priceAlerts = [{ ...a, id: `a${Date.now()}_${alertSeq++}`, createdAt: Date.now(), firedAt: null, firedPrice: null }, ...get().priceAlerts].slice(0, 100); save('axon:alerts', JSON.stringify(priceAlerts)); set({ priceAlerts }); },
     removePriceAlert: (id) => { const priceAlerts = get().priceAlerts.filter((x) => x.id !== id); save('axon:alerts', JSON.stringify(priceAlerts)); set({ priceAlerts }); },
     firePriceAlert: (id, price) => { const priceAlerts = get().priceAlerts.map((x) => (x.id === id ? { ...x, firedAt: Date.now(), firedPrice: price } : x)); save('axon:alerts', JSON.stringify(priceAlerts)); set({ priceAlerts }); },

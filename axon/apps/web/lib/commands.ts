@@ -1,6 +1,6 @@
 // The command line: `GOLD 4H`, `BTC BUY 0.01`, `ALERT EUR 1.08`, `GRID 4`, `RISK`, `HELP` …
 // Nothing here sends an order: BUY/SELL fills in the order ticket and leaves the send to the operator.
-import { baseOf, display, parseAssetId, parseNum, type AssetId } from '@axon/core';
+import { baseOf, display, parseAssetId, parseNum, type AssetId, SCREEN_TAGS } from '@axon/core';
 import { live } from './live';
 import { LAYOUTS, useStore, type ConsoleTab, type Layout } from './store';
 
@@ -14,7 +14,7 @@ const TABS: Record<string, [ConsoleTab, string]> = {
 const FUNCTIONS: [string, string][] = [
     ...Object.entries(TABS).map(([k, v]) => [k, v[1]] as [string, string]),
     ['OVW', 'Market overview: movers, sessions, correlations'], ['GRID', 'GRID 1|2|4|6: number of charts'], ['THEME', 'THEME BLACK|AXON: colour scheme'],
-    ['ALERT', 'ALERT <symbol> <price>: price alert'], ['HELP', 'Commands and keys'],
+    ['ALERT', 'ALERT <symbol> <price>: price alert'], ['SCAN', 'SCAN [OVERSOLD|BREAKOUT|UPTREND…]: scanner'], ['BRIEF', 'BRIEF [symbol]: plain-English briefing'], ['HELP', 'Commands and keys'],
 ];
 /** Other names people type for a futures root or a metal. */
 const ALIASES: Record<string, string[]> = {
@@ -89,6 +89,19 @@ export function runCommand(input: string): CmdResult {
     if (TABS[head] && !rest.length) { s.setTab(TABS[head][0]); return { ok: true, message: TABS[head][1] }; }
     if (head === 'OVW' || head === 'MKT' || head === 'OVERVIEW') { s.setOverlay('overview'); return { ok: true, message: 'Market overview' }; }
     if (head === 'HELP' || head === '?') { s.setOverlay('help'); return { ok: true, message: 'Help' }; }
+    if (head === 'SCAN' || head === 'SCANNER') {
+        const want = rest.join(' ').toUpperCase(), hit = want ? SCREEN_TAGS.find((t) => t.tag === want || t.tag.replace(/ /g, '') === want.replace(/ /g, '') || t.tag.startsWith(want)) : null;
+        if (want && want !== 'ALL' && !hit) return { ok: false, message: `SCAN takes ${SCREEN_TAGS.map((t) => t.tag).join(', ')} or nothing.` };
+        s.setScanFilter(hit ? hit.tag : 'ALL'); s.setOverlay(null); s.setTab('scan');
+        return { ok: true, message: hit ? `Scanner: ${hit.tag} (${hit.means}).` : 'Scanner: all instruments.' };
+    }
+    if (head === 'BRIEF' || head === 'WHY' || head === 'B') {
+        const sym = rest.length ? resolveSymbol(rest[0], s.universe) : s.asset;
+        if (!sym) return { ok: false, message: rest.length ? `"${rest[0]}" is not an instrument.` : 'No instrument selected.' };
+        if (sym !== s.asset) s.select(sym);
+        s.setOverlay('brief');
+        return { ok: true, message: `Briefing: ${display(sym)}` };
+    }
     if (head === 'GRID') {
         const n = Number(rest[0]);
         if (!(LAYOUTS as number[]).includes(n)) return { ok: false, message: 'GRID takes 1, 2, 4 or 6.' };
@@ -124,6 +137,7 @@ export function runCommand(input: string): CmdResult {
         focusQty();
         return { ok: true, message: `Order ticket filled in for ${display(sym)}. Check the risk preview, then send it from the ticket.` };
     }
+    if (verb === 'BRIEF' || verb === 'WHY') { s.select(sym); s.setOverlay('brief'); return { ok: true, message: `Briefing: ${display(sym)}` }; }
     if (verb === 'ALERT' && rest[1]) { const r = addAlert(sym, rest[1]); if (r.ok) s.setTab('alerts'); return r; }
     const t = resolveTf(rest[0]);
     if (t) { s.setSlot(s.active, { asset: sym, tf: t }); return { ok: true, message: `${display(sym)} ${t}` }; }

@@ -6,8 +6,9 @@ import { ErrorBoundary } from './ui';
 import { AgentLogs, Audit, Latency, Memory, Research, Risk } from './console/System';
 import { Orders, Pnl, Positions, Trades } from './console/Trading';
 import { Alerts } from './console/Alerts';
+import { Scanner } from './console/Scanner';
 
-const TABS: [ConsoleTab, string][] = [['positions', 'POSITIONS'], ['orders', 'ORDERS'], ['trades', 'TRADE HISTORY'], ['pnl', 'P&L ANALYTICS'], ['latency', 'EXEC LATENCY'], ['agents', 'AGENT LOGS'], ['audit', 'AUDIT'], ['research', 'RESEARCH'], ['risk', 'RISK'], ['memory', 'MEMORY'], ['alerts', 'ALERTS']];
+const TABS: [ConsoleTab, string][] = [['positions', 'POSITIONS'], ['orders', 'ORDERS'], ['trades', 'TRADE HISTORY'], ['pnl', 'P&L ANALYTICS'], ['latency', 'EXEC LATENCY'], ['agents', 'AGENT LOGS'], ['audit', 'AUDIT'], ['research', 'RESEARCH'], ['risk', 'RISK'], ['memory', 'MEMORY'], ['alerts', 'ALERTS'], ['scan', 'SCANNER']];
 
 export function Console() {
     const tab = useStore((s) => s.tab), setTab = useStore((s) => s.setTab), account = useStore((s) => s.account), orders = useStore((s) => s.orders), circuit = useStore((s) => s.circuit);
@@ -32,7 +33,7 @@ export function Console() {
             <div className="flex-1 min-h-0 overflow-auto" role="tabpanel">
                 <ErrorBoundary name={tab} key={tab}>
                     {tab === 'positions' && <Positions />}{tab === 'orders' && <Orders />}{tab === 'trades' && <Trades />}{tab === 'pnl' && <Pnl />}{tab === 'latency' && <Latency />}
-                    {tab === 'agents' && <AgentLogs />}{tab === 'audit' && <Audit />}{tab === 'research' && <Research />}{tab === 'risk' && <Risk />}{tab === 'memory' && <Memory />}{tab === 'alerts' && <Alerts />}
+                    {tab === 'agents' && <AgentLogs />}{tab === 'audit' && <Audit />}{tab === 'research' && <Research />}{tab === 'risk' && <Risk />}{tab === 'memory' && <Memory />}{tab === 'scan' && <Scanner />}{tab === 'alerts' && <Alerts />}
                 </ErrorBoundary>
             </div>
         </section>

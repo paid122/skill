@@ -46,6 +46,8 @@ export function CommandBar() {
                 <span className="dim">GRID</span>
                 {LAYOUTS.map((l) => <button key={l} className={`btn ${layout === l ? 'on' : ''}`} style={{ padding: '1px 5px' }} title={`${l} chart${l > 1 ? 's' : ''}`} onClick={() => setLayout(l)}>{l}</button>)}
                 <button className="btn" style={{ padding: '1px 5px' }} title="Switch colour scheme" onClick={() => setTheme(theme === 'axon' ? 'bbg' : 'axon')}>THEME {THEME_NAMES[theme]}</button>
+                <button className="btn" style={{ padding: '1px 5px' }} onClick={() => useStore.getState().setTab('scan')}>SCAN</button>
+                <button className="btn" style={{ padding: '1px 5px' }} onClick={() => setOverlay('brief')}>BRIEF</button>
                 <button className="btn" style={{ padding: '1px 5px' }} onClick={() => setOverlay('overview')}>F2 OVERVIEW</button>
                 <button className="btn" style={{ padding: '1px 5px' }} onClick={() => setOverlay('help')}>F1 HELP</button>
             </span>
