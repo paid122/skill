@@ -1,0 +1,89 @@
+# Assumptions log
+
+Substantive choices made where the repository or the specification left a decision open.
+
+## Scope and structure
+
+- **A1. AXON is a new workspace (`axon/`), not a rewrite of `ledgr-charts/`.** The repository had no AXON
+  code. `ledgr-charts/` is a separately deployed product with real users' accounts and saved state, and it
+  includes forex/metals, which AXON must not. Replacing it in place would have destroyed working code
+  without justification, so it is untouched and AXON sits beside it.
+- **A2. Stack.** npm workspaces; `packages/core` (pure TypeScript domain logic), `apps/server` (Node 22,
+  Fastify, `ws`), `apps/web` (Next.js App Router, Tailwind, zustand). PostgreSQL (TimescaleDB + pgvector
+  when the extensions are installed) and Redis pub/sub. One TypeScript backend rather than Python
+  micro-services, so the risk engine, indicators and wire types are shared verbatim with the UI.
+- **A3. Chart engine.** The existing canvas engine was ported and extended instead of adopting
+  TradingView Lightweight Charts: it already had the drawing tools and persistence the spec asks for, and a
+  canvas we own can draw depth, volume profile and liquidation clusters without plugin limits.
+
+## Data
+
+- **A4. Primary venue is Binance spot** (public market-data hosts). Coinbase, Bybit, OKX, Hyperliquid,
+  Binance Futures and CoinGecko adapters are implemented and unit-tested against recorded payload shapes,
+  but the build environment's network policy only allowed Binance's public data hosts, so only Binance was
+  exercised against a live endpoint. See the README's verification table.
+- **A5. Canonical IDs** are `CRYPTO:BASE-QUOTE` for spot and `CRYPTO:BASE-QUOTE-PERP` for perpetuals.
+  Hyperliquid coins map to `-USD-PERP`. `XBT` is normalised to `BTC`.
+- **A6. Sub-minute bars.** 1s comes natively from Binance. 5s/15s/30s are built from the tick stream by
+  `BarAggregator`; history for them is back-filled by rolling up real 1s candles. Intervals with no trades
+  produce no bar (nothing is invented), so sparse markets show gaps.
+- **A7. Out-of-order ticks** are held for 250 ms in a timestamp-ordered heap before being committed. A tick
+  older than an already-closed bar is counted and dropped rather than rewriting a published candle.
+- **A8. No synthetic data.** When a provider is down the UI shows the feed state and the time since its
+  last message. The only generated price paths in the repository are fixtures inside unit tests.
+- **A9. "Whale transactions > $100k"** are large single trades on the exchange tape (configurable
+  threshold), which is what the public feeds can prove. True wallet-level whale tracking needs a paid
+  on-chain provider; the on-chain agent uses DefiLlama stablecoin supply and mempool.space.
+- **A10. Volatility index** is BTC 30-day realised volatility (annualised) computed from daily closes. It is
+  labelled RV30, not presented as an implied-vol index.
+- **A11. Total liquidations** is the USD sum of liquidation events actually received since the server
+  started (up to 24h), shown with its window. It is blank when no liquidation feed is connected.
+
+## Trading and risk
+
+- **A12. Account model.** One collateral account (USDT-margined style): opening costs only the fee, P&L is
+  realised into cash on reduction, positions are netted per asset, shorts are allowed.
+  `equity = cash + Σ (mark − entry) × qty`.
+- **A13. Default risk limits** (all editable by the operator, none by any agent): order ≤ 10% of equity,
+  asset concentration ≤ 25%, leverage ≤ 2x, daily loss 5%, risk at stop ≤ 1% of equity, slippage ≤ 25 bps,
+  ≤ 20% of visible book depth, ≤ 8 open positions, price no older than 5 s.
+- **A14. Orders that only reduce a position always pass risk.** De-risking must never be blocked, including
+  while the circuit breaker is tripped.
+- **A15. Circuit breaker.** Trips when equity is down `maxDailyLossPct` from the UTC-day start. It cancels
+  all pending orders, freezes automated order generation, and blocks any new risk (manual included) until
+  the operator resets it. It does not force-close positions: liquidating into a fall is the operator's
+  call. Resetting re-bases the day's starting equity so it does not re-trip instantly.
+- **A16. Automated orders must carry a stop.** Manual orders may omit one.
+- **A17. Paper fills** walk the live order book level by level (taker fee 5 bps); without a book they use
+  the last trade ± 2 bps. Resting limits fill at their price as maker (2 bps) only when a trade prints
+  strictly through them. Stops fill as market orders at the triggering price.
+- **A18. LIVE_TRADING** needs all of: `AXON_EXECUTION_MODE=LIVE_TRADING`,
+  `AXON_LIVE_CONFIRM=I_UNDERSTAND_REAL_FUNDS`, API credentials whose key is proven to have trade
+  permission **and not** withdrawal permission, a confirmed non-zero balance, and a full set of non-zero
+  risk limits. Anything else, including an exchange error during validation, resolves to PAPER_TRADING.
+  The Binance live adapter could not be exercised against a real or test exchange from the build
+  environment and must be validated on testnet before any real use.
+- **A19. Auto-trading is off by default** even in paper mode. Hypotheses are shown with the risk verdict
+  and the operator sends them, or switches automation on.
+
+## Agents and AI
+
+- **A20. Agents are deterministic first.** Each agent computes its read from live data with ordinary code
+  and reports its evidence. A language model (Claude, `claude-opus-5-5` by default) is optional
+  (`AXON_LLM=on` plus an Anthropic credential) and can only veto or lower the orchestrator's conviction;
+  it cannot raise confidence above what the evidence scored, change direction, size, or place orders.
+- **A21. Malformed model output** (fails the zod schema, non-JSON, refusal, timeout) never produces a
+  trade. The last schema-valid answer is kept for display, and the failure is written to the audit log.
+- **A22. Agent 06 has no discretion.** Its verdict is the deterministic engine's verdict. Confidence is not
+  an input to the risk engine.
+- **A23. Hypothesis levels.** Entry is the last 1h close, stop 1.5 × ATR(14), target 3 × ATR (2R). A
+  hypothesis needs a weighted score ≥ 0.3, two agreeing agents, and no strong market-vs-TA conflict.
+- **A24. Embeddings** are a local 256-dimension feature-hashing vector, so memory works with no external
+  model or key. It captures word overlap, not deep semantics; `Embedder` is the seam for a hosted model.
+- **A25. Agent 08's proposals are advice.** It never changes parameters on a running system.
+
+## Backtesting
+
+- **A26.** Signals are taken at a bar's close and filled at the next bar's open. Slippage is 5% of the fill
+  bar's range, bounded to 1–5 bps. Funding is charged at each 8h boundary (default 1 bp, longs pay).
+  Walk-forward optimises on a training window and reports only the chained out-of-sample segments.
