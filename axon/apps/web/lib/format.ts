@@ -7,7 +7,9 @@ const group = (s: string) => { const [i, f] = s.split('.'); const g = i.replace(
 export function priceDp(d: Decimal): number {
     const a = d.abs();
     if (a.gte(1000)) return 2;
-    if (a.gte(1)) return a.gte(100) ? 2 : 3;
+    if (a.gte(100)) return 2;
+    if (a.gte(10)) return 3;
+    if (a.gte(1)) return 4; // forex majors are quoted to four or five decimals
     if (a.gte('0.01')) return 5;
     if (a.gte('0.0001')) return 7;
     return 9;

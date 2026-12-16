@@ -101,3 +101,32 @@ Substantive choices made where the repository or the specification left a decisi
   asset has the same bias, so restarts do not duplicate rows.
 - **A30. Shared Redis.** Two server instances on one Redis must use different `AXON_REDIS_PREFIX` values
   (default `axon:`), or each one's clients receive the other's frames.
+
+## Gold, forex and futures (added at the operator's request)
+
+The original brief was crypto-only. The operator later asked for gold, forex and futures, so that rule now
+applies to the exchanges, agents and live trading, and these instruments sit beside them as a separate class.
+
+- **A31. Source.** Yahoo Finance's public chart endpoints (no key). It is an unofficial API with no
+  published rate limit or uptime promise; a 429 or an outage shows as `RATE_LIMITED` / `DISCONNECTED` on
+  the `yahoo:quotes` feed. Forex is close to real time; futures are delayed about ten minutes at the
+  source, and the chart footer and order ticket say so.
+- **A32. Asset IDs.** `FX:EUR-USD` for a currency pair and `FUT:GC-USD` for a front-month future by root
+  symbol. Defaults: gold, silver, crude oil, S&P 500 and Nasdaq 100 futures, and EUR, GBP, AUD and NZD
+  against USD (`AXON_TRADFI` changes the list, `none` removes it). PAXG-USDT, the gold-backed token, was
+  added to the crypto list.
+- **A33. USD-quoted only.** The ledger has one account currency and no conversion, so pairs such as
+  USD/JPY are refused at start-up. USD and USDT are treated as one unit for the paper account.
+- **A34. Paper only.** No live adapter accepts these IDs, so a live order for one cannot be sent. A
+  position is plain price exposure in units of the underlying (1 = one ounce of gold, one euro): no
+  contract multiplier, margin schedule, roll or swap charge is modelled.
+- **A35. Polled quotes and the price-age limit.** Quotes are polled every 5 s. While the market is open
+  (its last quote is within 20 minutes of the poll, which covers the futures delay) and the last poll is
+  under 20 s old, the price is re-asserted to the desk each second so the 5 s price-age check passes.
+  When the market is closed or the feed is down nothing is sent and the risk engine refuses orders.
+  Every other limit applies unchanged. There is no order book, so the slippage and liquidity checks do
+  not run and fills use the last price plus the fixed no-book slippage.
+- **A36. Charts.** One minute is the finest timeframe; 3m and 4h are rolled up from 1m and 1h. Periods
+  with no trade are left out. Volume is contracts for futures and absent for forex, so the watchlist
+  shows no volume for these rows.
+- **A37. Agents** still analyse crypto assets only.

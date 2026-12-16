@@ -26,7 +26,7 @@ const optPrice = positive.nullish().transform((v) => v ?? null);
 
 export function registerRoutes(app: FastifyInstance, d: Deps) {
     const { cfg, state, store, ingest, trading, runner } = d;
-    const universe = new Set<string>(cfg.universe);
+    const universe = new Set<string>(cfg.assets);
     const asset = z.string().refine((v) => universe.has(v), 'is not in the configured universe').transform((v) => v as AssetId);
     const Ticket = z.object({ assetId: asset, side: z.enum(['buy', 'sell']), type: z.enum(['market', 'limit']), qty: positive, limitPrice: optPrice, stopLoss: optPrice, takeProfit: optPrice })
         .refine((t) => t.type !== 'limit' || t.limitPrice !== null, { message: 'limitPrice is required for a limit order', path: ['limitPrice'] });
@@ -52,7 +52,7 @@ export function registerRoutes(app: FastifyInstance, d: Deps) {
     app.setNotFoundHandler((_req, reply) => void reply.status(404).send({ error: 'Not found' }));
 
     const bootstrap = (): Bootstrap => ({
-        universe: cfg.universe, timeframes: TIMEFRAMES, mode: trading.mode, modeReasons: trading.modeReasons, limits: { ...trading.desk.risk.getLimits() },
+        universe: cfg.assets, timeframes: TIMEFRAMES, mode: trading.mode, modeReasons: trading.modeReasons, limits: { ...trading.desk.risk.getLimits() },
         persistence: store.info, bus: d.bus.kind, llm: { enabled: !!runner.llm, model: runner.llm ? runner.llm.model : null }, autoTrade: state.autoTrade, serverTime: Date.now(), version: cfg.version,
     });
     const snapshot = (): StateSnapshot => ({

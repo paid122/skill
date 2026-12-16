@@ -1,6 +1,6 @@
 'use client';
 import { memo, useEffect, useRef, useState } from 'react';
-import { D, display, parseNum, type AssetId, type TickerRow } from '@axon/core';
+import { D, display, parseNum, type AssetId, type TickerRow, isCrypto } from '@axon/core';
 import { fCompact, fPct, fPrice, signClass, DASH } from '@/lib/format';
 import { live } from '@/lib/live';
 import { useStore } from '@/lib/store';
@@ -29,7 +29,8 @@ const Row = memo(function Row({ id, selected }: { id: AssetId; selected: boolean
         const paint = (t: TickerRow | undefined) => {
             if (price.current) price.current.textContent = fPrice(t?.last);
             if (chg.current) { chg.current.textContent = fPct(t?.changePct); chg.current.className = signClass(t?.changePct); }
-            if (vol.current) vol.current.textContent = fCompact(t?.volumeQuote, 1);
+            // Gold, forex and futures come without a quote-currency volume.
+            if (vol.current) vol.current.textContent = isCrypto(id) ? fCompact(t?.volumeQuote, 1) : DASH;
             const m = parseNum(t?.momentum);
             if (mom.current) { mom.current.style.width = m ? `${Math.max(0, Math.min(100, m.toNumber()))}%` : '0'; mom.current.style.background = m ? (m.gte(70) ? '#FF1744' : m.lte(30) ? '#00E676' : '#4DA3FF') : 'transparent'; }
             if (momT.current) momT.current.textContent = m ? m.toFixed(0) : DASH;
@@ -114,7 +115,7 @@ export function Watchlist() {
     const heatRows = Math.max(1, Math.ceil(universe.length / 6));
     return (
         <div className="flex flex-col h-full min-h-0 gap-px">
-            <Panel title="Watchlist" feeds={['tickers']} className="flex-1" right={<span className="dim">{universe.length} pairs</span>}>
+            <Panel title="Watchlist" feeds={['tickers']} className="flex-1" right={<span className="dim">{universe.length} instruments</span>}>
                 <div className="absolute inset-0 overflow-y-auto overflow-x-hidden">
                     {universe.length === 0 ? <Empty>{bootError ? `DISCONNECTED: ${bootError} The watchlist loads when the server answers.` : 'Waiting for the server…'}</Empty> : (
                         <table>

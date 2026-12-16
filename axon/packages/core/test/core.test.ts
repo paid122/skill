@@ -27,7 +27,7 @@ describe('symbol normalisation', () => {
         expect(toProvider('CRYPTO:BTC-USDT', 'coinbase')).toBe('BTC-USD');
         expect(toProvider('CRYPTO:BTC-USDT-PERP', 'okx')).toBe('BTC-USDT-SWAP');
         expect(toProvider('CRYPTO:BTC-USDT-PERP', 'binance')).toBeNull();
-        expect(parseAssetId('CRYPTO:SOL-USDT-PERP')).toEqual({ base: 'SOL', quote: 'USDT', perp: true });
+        expect(parseAssetId('CRYPTO:SOL-USDT-PERP')).toEqual({ cls: 'CRYPTO', base: 'SOL', quote: 'USDT', perp: true });
     });
 });
 

@@ -2,7 +2,7 @@
 // Everything published here originated at an exchange. When a provider is down its fields are null and
 // its feed status says so; nothing is synthesised to fill the gap.
 import {
-    BarAggregator, D, HEARTBEAT_TIMEOUT_MS, TIMEFRAMES, barsChannel, bookChannel, ind, parseAssetId, perpOf, quant, rollUp, spotOf, str, tf as tfOf, toCanonical, toDBars, toProvider, tradesChannel, uid, ZERO,
+    BarAggregator, D, HEARTBEAT_TIMEOUT_MS, TIMEFRAMES, barsChannel, bookChannel, ind, isCrypto, parseAssetId, perpOf, quant, rollUp, spotOf, str, tf as tfOf, toCanonical, toDBars, toProvider, tradesChannel, uid, ZERO,
     type AssetId, type Bar, type Bias, type BookSnapshot, type Decimal, type DerivStat, type GlobalStats, type HistoryResponse, type LargeTrade, type LatencyStats, type Liquidation, type Tick, type Ticker24h, type TickerRow, type TopBar,
 } from '@axon/core';
 import type { Bus } from './bus';
@@ -19,6 +19,7 @@ import {
 import { COINGECKO_GLOBAL, MEMPOOL_URL, NEWS_FEEDS, STABLECOINS_URL, mergeOnChain, normCoingeckoGlobal, normMempool, normStablecoins, parseFeed } from './providers/macro';
 import { LocalBook, normDepthDiff, normDepthSnapshot } from './providers/book';
 import { isObj, safeJson } from './providers/util';
+import { MARKET_OPEN_WINDOW_MS, YAHOO_FEED, YahooRest, yahooSupports, type YahooMeta } from './providers/yahoo';
 import { scoreNews } from '@axon/core';
 import { AppState, push } from './state';
 import type { Store } from './db/store';
@@ -43,6 +44,10 @@ export class Ingest {
     readonly http: HttpClient;
     readonly binance: BinanceRest;
     private fallback: FallbackRest;
+    readonly yahoo: YahooRest;
+    /** Latest polled quote per gold/forex/futures asset: its price, the market's own time and when it was polled. */
+    private tradfiQuotes = new Map<AssetId, { price: Decimal; marketTs: number; polledAt: number }>();
+    private tradfiBusy = false;
     private sockets: ResilientSocket[] = [];
     private stops: (() => void)[] = [];
     private timers: ReturnType<typeof setInterval>[] = [];
@@ -82,7 +87,8 @@ export class Ingest {
         this.http = new HttpClient(monitor);
         this.binance = new BinanceRest(this.http);
         this.fallback = new FallbackRest(this.http);
-        this.universe = new Set(cfg.universe);
+        this.yahoo = new YahooRest(this.http);
+        this.universe = new Set(cfg.assets);
         for (const a of cfg.universe) for (const t of AGG_TFS) this.aggs.set(`${a}:${t}`, { agg: new BarAggregator(tfOf(t)!.ms, { latenessMs: 250 }), warm: false, lastForming: 0 });
     }
 
@@ -99,6 +105,7 @@ export class Ingest {
         if (cfg.venues.has('coingecko')) this.startCoingecko();
         if (cfg.venues.has('news')) this.startNews();
         if (cfg.venues.has('onchain')) this.startOnChain();
+        if (cfg.tradfi.length) this.startYahoo();
 
         this.every(250, () => this.flushTickers());
         this.every(100, () => this.flushTrades());
@@ -206,6 +213,66 @@ export class Ingest {
         else { this.pinnedBooks.delete(assetId); if (!this.wantedStreams('book').includes(stream)) this.syncDynamic('book', stream, false); }
     }
     private wanted(channel: string) { return (this.demand.get(channel) ?? 0) > 0; }
+
+    // ───────────────────────── gold, forex, futures (Yahoo, polled) ─────────────────────────
+    private startYahoo() {
+        const { tradfi } = this.cfg;
+        // One batched request for every quote. Critical: these rows have no other source.
+        this.stops.push(poll(this.monitor, { feed: YAHOO_FEED, venue: 'yahoo', intervalMs: 5000, critical: true }, async () => {
+            const now = Date.now();
+            for (const q of await this.yahoo.quotes(tradfi)) {
+                const price = D(q.last), row = this.rows.get(q.assetId);
+                const changePct = q.prevClose ? price.minus(q.prevClose).div(q.prevClose).times(100).toFixed(4) : '0';
+                // Volume is left at zero: Yahoo reports contracts for futures and nothing for forex, never quote value.
+                if (row) Object.assign(row, { last: q.last, changePct, ts: q.ts });
+                else this.rows.set(q.assetId, { assetId: q.assetId, last: q.last, changePct, volumeQuote: '0', high: q.high, low: q.low, ts: q.ts, spark: [], momentum: null, bias: null, biasConfidence: null });
+                this.last.set(q.assetId, { price, ts: now });
+                this.tradfiQuotes.set(q.assetId, { price, marketTs: q.ts, polledAt: now });
+                this.changed.add(q.assetId);
+            }
+        }));
+        // The desk needs a quote younger than its price-age limit, but the source is polled. While the market
+        // is open and the last poll is recent, the polled price is re-asserted each second; when the market is
+        // closed or the feed is down nothing is sent, the quote ages out and the risk engine refuses orders.
+        this.every(1000, () => {
+            const now = Date.now();
+            for (const [assetId, q] of this.tradfiQuotes) {
+                if (now - q.polledAt < 20_000 && q.polledAt - q.marketTs < MARKET_OPEN_WINDOW_MS) this.hooks.onQuote?.(assetId, q.price, now);
+            }
+        });
+        this.every(5000, () => void this.pollTradfiBars());
+    }
+    /** Refreshes the forming bar of every gold/forex/futures chart a client is watching. */
+    private async pollTradfiBars() {
+        if (this.tradfiBusy) return;
+        this.tradfiBusy = true;
+        try {
+            for (const [ch, n] of this.demand) {
+                if (n <= 0 || !ch.startsWith('bars:')) continue;
+                const i = ch.lastIndexOf(':'), assetId = ch.slice(5, i) as AssetId, tfId = ch.slice(i + 1);
+                if (isCrypto(assetId) || !this.universe.has(assetId) || !yahooSupports(tfId)) continue;
+                try {
+                    const c = await this.yahoo.chart(assetId, tfId, true);
+                    this.applyYahooMeta(assetId, c.meta);
+                    for (const bar of c.bars.slice(-2)) { if (bar.closed) this.mergeIntoCache(assetId, tfId, bar); this.bus.publish({ ch: barsChannel(assetId, tfId), bar }); }
+                } catch (e) { log.throttled('warn', `yahoo:${ch}`, 60_000, 'live bar refresh failed', { channel: ch, error: errMsg(e) }); }
+            }
+        } finally { this.tradfiBusy = false; }
+    }
+    /** The session's true high and low arrive with any chart response. */
+    private applyYahooMeta(assetId: AssetId, m: YahooMeta) {
+        const row = this.rows.get(assetId);
+        if (!row || !m.dayHigh || !m.dayLow || (row.high === m.dayHigh && row.low === m.dayLow)) return;
+        row.high = m.dayHigh; row.low = m.dayLow; this.changed.add(assetId);
+    }
+    private async yahooHistory(assetId: AssetId, tfId: string, limit: number): Promise<HistoryResponse> {
+        if (!yahooSupports(tfId)) throw Object.assign(new Error(`No ${tfId} data for this instrument: the source has nothing finer than one minute.`), { statusCode: 400 });
+        const c = await this.yahoo.chart(assetId, tfId);
+        this.applyYahooMeta(assetId, c.meta);
+        this.store.saveBars(assetId, tfId, c.bars.filter((b) => b.closed));
+        const delayed = parseAssetId(assetId)?.cls === 'FUT' ? 'yahoo (delayed about 10 min)' : 'yahoo';
+        return { assetId, tf: tfId, bars: c.bars.slice(-limit), source: delayed };
+    }
 
     // ───────────────────────── handlers ─────────────────────────
     private onTick(t: Tick) {
@@ -375,6 +442,7 @@ export class Ingest {
         if (!t) throw new Error(`Unknown timeframe ${tfId}`);
         if (!this.universe.has(assetId)) throw new Error(`${assetId} is not in the configured universe`);
         limit = Math.min(1000, Math.max(1, limit));
+        if (!isCrypto(assetId)) return this.yahooHistory(assetId, tfId, limit);
         if (isAgg(tfId)) {
             const base = await this.binance.klines(assetId, '1s', 1000);
             const now = Date.now(), bars = rollUp(base, t.ms).map((b) => ({ ...b, closed: b.closed && b.t + t.ms <= now }));
@@ -411,7 +479,7 @@ export class Ingest {
         catch (e) { log.warn('initial ticker snapshot failed; waiting for the stream', { error: errMsg(e) }); }
     }
     private async refreshSparks() {
-        for (const a of this.cfg.universe) {
+        for (const a of this.cfg.assets) {
             const bars = await this.bars(a, '1h', 500, 9 * 60_000);
             const row = this.rows.get(a);
             if (row && bars.length) {
@@ -610,7 +678,7 @@ export class Ingest {
         this.bus.publish({ ch: 'intel', type: 'deriv', data });
     }
 
-    tickers(): TickerRow[] { return this.cfg.universe.map((a) => this.rows.get(a)).filter((r): r is TickerRow => !!r); }
+    tickers(): TickerRow[] { return this.cfg.assets.map((a) => this.rows.get(a)).filter((r): r is TickerRow => !!r); }
     feedLatency(): number | null {
         if (!this.latency.length) return null;
         const s = [...this.latency].sort((a, b) => a - b);

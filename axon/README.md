@@ -1,7 +1,8 @@
 # AXON
 
-AI-native cryptocurrency market intelligence and quantitative trading terminal. Crypto only.
-Paper trading by default.
+AI-native cryptocurrency market intelligence and quantitative trading terminal. Paper trading by default.
+Gold, forex and index/commodity futures are also charted and paper-tradable through Yahoo Finance
+(polled, futures delayed about 10 minutes, never live); the exchanges, agents and live trading are crypto only.
 
 ```
 exchange WebSockets / REST ─► provider adapters ─► canonical normaliser ─┬─► Redis pub/sub ─► WS gateway ─► terminal UI

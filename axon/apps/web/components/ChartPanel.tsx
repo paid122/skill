@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { D, Decimal, barsChannel, baseOf, display, parseNum, perpOf, tf as tfOf, ZERO, type Bar } from '@axon/core';
+import { D, Decimal, barsChannel, baseOf, display, isCrypto, parseNum, perpOf, tf as tfOf, ZERO, type Bar } from '@axon/core';
 import { AxonChart, type DrawKind, type Drawing, type PriceLine, type Theme } from '@/chart/AxonChart';
 import { STUDY_IDS, STUDY_LABELS, computeProfile, computeStudies, toCBar, type StudyId } from '@/chart/studies';
 import { api, errText } from '@/lib/api';
@@ -41,6 +41,14 @@ export function ChartPanel() {
     useEffect(() => { cfg.current = { studies, type, profile }; });
     const recompute = useRef<(now?: boolean) => void>(() => {});
     const tfs = timeframes ?? [];
+    // Gold, forex and futures are polled: nothing finer than one minute and no order book.
+    const polled = !!asset && !isCrypto(asset);
+    useEffect(() => {
+        if (!polled) return;
+        const t = tfs.find((x) => x.id === tf);
+        if (t && t.ms < 60_000) setTf('1m');
+        setView('chart');
+    }, [polled, tf]);
     const tfMs = tfOf(tf)?.ms ?? 60_000;
 
     // Saved indicator set (client only, after hydration).
@@ -201,11 +209,11 @@ export function ChartPanel() {
             <header className="flex items-center gap-1 h-[22px] shrink-0 px-1.5 border-b border-line bg-panel2 overflow-hidden">
                 <span className="amber mr-1 whitespace-nowrap">{asset ? display(asset) : 'NO ASSET'}</span>
                 {tfs.length === 0 && <span className="dim">timeframes load with the server</span>}
-                {tfs.map((t) => <button key={t.id} className={`btn ${t.id === tf ? 'on' : ''}`} style={{ padding: '1px 4px' }} title={t.native ? 'Exchange-native bars' : 'Built from trade ticks'} onClick={() => setTf(t.id)}>{t.id}</button>)}
+                {tfs.map((t) => <button key={t.id} className={`btn ${t.id === tf ? 'on' : ''}`} style={{ padding: '1px 4px' }} title={polled && t.ms < 60_000 ? 'Not available: this source has nothing finer than one minute' : t.native ? 'Exchange-native bars' : 'Built from trade ticks'} disabled={polled && t.ms < 60_000} onClick={() => setTf(t.id)}>{t.id}</button>)}
                 <span className="w-px h-3 bg-line mx-1" />
                 {TYPES.map(([id, label]) => <button key={id} className={`btn ${view === 'chart' && type === id ? 'on' : ''}`} style={{ padding: '1px 4px' }} onClick={() => { setType(id); setView('chart'); }}>{label}</button>)}
-                <button className={`btn ${view === 'depth' ? 'on' : ''}`} style={{ padding: '1px 4px' }} onClick={() => setView(view === 'depth' ? 'chart' : 'depth')}>DEPTH</button>
-                <span className="ml-auto flex items-center gap-1.5"><FeedBadge feeds={view === 'depth' ? ['book'] : ['klines', 'trades']} /></span>
+                <button className={`btn ${view === 'depth' ? 'on' : ''}`} style={{ padding: '1px 4px' }} disabled={polled} title={polled ? 'No order book for this instrument' : undefined} onClick={() => setView(view === 'depth' ? 'chart' : 'depth')}>DEPTH</button>
+                <span className="ml-auto flex items-center gap-1.5"><FeedBadge feeds={polled ? ['yahoo'] : view === 'depth' ? ['book'] : ['klines', 'trades']} /></span>
             </header>
             <div className="flex items-center gap-1 h-[22px] shrink-0 px-1.5 border-b border-line overflow-hidden">
                 {STUDY_IDS.map((id) => <button key={id} className={`btn ${studies.has(id) ? 'on' : ''}`} style={{ padding: '1px 4px' }} onClick={() => toggle(id)}>{STUDY_LABELS[id]}</button>)}

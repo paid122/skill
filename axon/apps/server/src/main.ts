@@ -21,7 +21,7 @@ process.on('uncaughtException', (e) => log.error('uncaught exception', { error: 
 
 async function main() {
     const startedAt = Date.now();
-    log.info('AXON server starting', { version: config.version, universe: config.universe.length, venues: [...config.venues] });
+    log.info('AXON server starting', { version: config.version, universe: config.universe.length, tradfi: config.tradfi.length, venues: [...config.venues] });
     const [bus, store] = await Promise.all([createBus(config.redisUrl), createStore(config.databaseUrl)]);
     const state = new AppState();
 
@@ -62,7 +62,7 @@ async function main() {
     });
     await app.register(cors, { origin: true, methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'] });
     await app.register(websocket, { options: { maxPayload: 64 * 1024 } });
-    const gateway = new Gateway(bus, ingest, monitor, new Set<AssetId>(config.universe));
+    const gateway = new Gateway(bus, ingest, monitor, new Set<AssetId>(config.assets));
     gateway.register(app);
     registerRoutes(app, { cfg: config, bus, state, store, ingest, monitor, trading: t, runner, startedAt, connections: () => gateway.connections });
 
