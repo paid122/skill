@@ -57,6 +57,8 @@ export function fAge(ms: number): string {
     return `${Math.floor(s / 86400)}d`;
 }
 /** True when the text is a decimal number above zero. */
-export const isPositive = (s: string) => { const d = parseNum(s.trim()); return !!d && d.gt(0); };
-export const numOrNull = (s: string): Num | null => { const d = parseNum(s.trim()); return d ? d.toFixed() : null; };
+/** Typed amounts: tolerate a leading $, spaces and thousands separators ("$43,500.50"). */
+const clean = (s: string) => { const t = s.replace(/[\s$]/g, ''); return /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t) ? t.replace(/,/g, '') : t; };
+export const isPositive = (s: string) => { const d = parseNum(clean(s)); return !!d && d.gt(0); };
+export const numOrNull = (s: string): Num | null => { const d = parseNum(clean(s)); return d ? d.toFixed() : null; };
 export { D };
