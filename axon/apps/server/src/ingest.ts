@@ -9,7 +9,7 @@ import type { Bus } from './bus';
 import type { Config } from './config';
 import { errMsg, log } from './log';
 import type { FeedMonitor } from './net/feeds';
-import { HttpClient, poll, withFallback } from './net/http';
+import { HttpClient, RateLimitedError, poll, withFallback } from './net/http';
 import { ResilientSocket } from './net/socket';
 import { BINANCE_REST, BINANCE_WS, BinanceRest, binanceInterval, normAggTrade, normKlineEvent, normMiniTickers, streamSymbol } from './providers/binance';
 import {
@@ -19,6 +19,7 @@ import {
 import { COINGECKO_GLOBAL, MEMPOOL_URL, NEWS_FEEDS, STABLECOINS_URL, mergeOnChain, normCoingeckoGlobal, normMempool, normStablecoins, parseFeed } from './providers/macro';
 import { LocalBook, normDepthDiff, normDepthSnapshot } from './providers/book';
 import { isObj, safeJson } from './providers/util';
+import { TWELVE_FEED, TwelveRest, twelveSupports } from './providers/twelvedata';
 import { MARKET_OPEN_WINDOW_MS, YAHOO_FEED, YahooRest, yahooSupports, type YahooMeta } from './providers/yahoo';
 import { scoreNews } from '@axon/core';
 import { AppState, push } from './state';
@@ -27,6 +28,7 @@ import type { Store } from './db/store';
 const AGG_TFS = ['5s', '15s', '30s'] as const;
 const isAgg = (tf: string) => (AGG_TFS as readonly string[]).includes(tf);
 const LIQ_WINDOW_MS = 24 * 3600e3;
+const YAHOO_POLL_MS = 15_000;
 const sleep = (ms: number) => new Promise<void>((r) => { const t = setTimeout(r, ms); t.unref?.(); });
 
 interface Cache { bars: Bar[]; fetchedAt: number; source: string }
@@ -46,7 +48,11 @@ export class Ingest {
     private fallback: FallbackRest;
     readonly yahoo: YahooRest;
     /** Latest polled quote per gold/forex/futures asset: its price, the market's own time and when it was polled. */
-    private tradfiQuotes = new Map<AssetId, { price: Decimal; marketTs: number; polledAt: number }>();
+    private tradfiQuotes = new Map<AssetId, { price: Decimal; open: boolean; polledAt: number; freshMs: number }>();
+    private twelve: TwelveRest | null = null;
+    private twelveState = new Map<AssetId, { quoteAt: number; seriesAt: number; open: boolean }>();
+    private twelveBusy = false;
+    private twelveBlockedUntil = 0;
     private tradfiBusy = false;
     private sockets: ResilientSocket[] = [];
     private stops: (() => void)[] = [];
@@ -88,6 +94,10 @@ export class Ingest {
         this.binance = new BinanceRest(this.http);
         this.fallback = new FallbackRest(this.http);
         this.yahoo = new YahooRest(this.http);
+        if (cfg.twelveKey && cfg.twelveAssets.length) {
+            this.twelve = new TwelveRest(this.http, cfg.twelveKey, cfg.twelveBaseUrl);
+            for (const a of cfg.twelveAssets) this.twelveState.set(a, { quoteAt: 0, seriesAt: 0, open: false });
+        }
         this.universe = new Set(cfg.assets);
         for (const a of cfg.universe) for (const t of AGG_TFS) this.aggs.set(`${a}:${t}`, { agg: new BarAggregator(tfOf(t)!.ms, { latenessMs: 250 }), warm: false, lastForming: 0 });
     }
@@ -105,7 +115,9 @@ export class Ingest {
         if (cfg.venues.has('coingecko')) this.startCoingecko();
         if (cfg.venues.has('news')) this.startNews();
         if (cfg.venues.has('onchain')) this.startOnChain();
-        if (cfg.tradfi.length) this.startYahoo();
+        if (cfg.yahooAssets.length) this.startYahoo();
+        if (this.twelve) this.startTwelve();
+        if (cfg.tradfi.length) this.every(1000, () => this.assertTradfiQuotes());
 
         this.every(250, () => this.flushTickers());
         this.every(100, () => this.flushTrades());
@@ -216,9 +228,10 @@ export class Ingest {
 
     // ───────────────────────── gold, forex, futures (Yahoo, polled) ─────────────────────────
     private startYahoo() {
-        const { tradfi } = this.cfg;
-        // One batched request for every quote. Critical: these rows have no other source.
-        this.stops.push(poll(this.monitor, { feed: YAHOO_FEED, venue: 'yahoo', intervalMs: 5000, critical: true }, async () => {
+        const tradfi = this.cfg.yahooAssets;
+        // One batched request for every quote. Yahoo is an unofficial API that answers 429 when asked too
+        // often, so the cadence is modest and a rate limit slows it further.
+        this.stops.push(poll(this.monitor, { feed: YAHOO_FEED, venue: 'yahoo', intervalMs: YAHOO_POLL_MS }, async () => {
             const now = Date.now();
             for (const q of await this.yahoo.quotes(tradfi)) {
                 const price = D(q.last), row = this.rows.get(q.assetId);
@@ -227,20 +240,82 @@ export class Ingest {
                 if (row) Object.assign(row, { last: q.last, changePct, ts: q.ts });
                 else this.rows.set(q.assetId, { assetId: q.assetId, last: q.last, changePct, volumeQuote: '0', high: q.high, low: q.low, ts: q.ts, spark: [], momentum: null, bias: null, biasConfidence: null });
                 this.last.set(q.assetId, { price, ts: now });
-                this.tradfiQuotes.set(q.assetId, { price, marketTs: q.ts, polledAt: now });
+                this.tradfiQuotes.set(q.assetId, { price, open: now - q.ts < MARKET_OPEN_WINDOW_MS, polledAt: now, freshMs: YAHOO_POLL_MS * 2 + 5000 });
                 this.changed.add(q.assetId);
             }
         }));
-        // The desk needs a quote younger than its price-age limit, but the source is polled. While the market
-        // is open and the last poll is recent, the polled price is re-asserted each second; when the market is
-        // closed or the feed is down nothing is sent, the quote ages out and the risk engine refuses orders.
-        this.every(1000, () => {
-            const now = Date.now();
-            for (const [assetId, q] of this.tradfiQuotes) {
-                if (now - q.polledAt < 20_000 && q.polledAt - q.marketTs < MARKET_OPEN_WINDOW_MS) this.hooks.onQuote?.(assetId, q.price, now);
+        this.every(YAHOO_POLL_MS, () => void this.pollTradfiBars());
+    }
+    /**
+     * The desk needs a quote younger than its price-age limit, but these sources are polled. While the market
+     * is open and the last poll is recent, the polled price is re-asserted each second; when the market is
+     * closed or the feed is down nothing is sent, the quote ages out and the risk engine refuses orders.
+     */
+    private assertTradfiQuotes() {
+        const now = Date.now();
+        for (const [assetId, q] of this.tradfiQuotes) if (q.open && now - q.polledAt < q.freshMs) this.hooks.onQuote?.(assetId, q.price, now);
+    }
+
+    // ───────────────────────── spot gold and forex (Twelve Data, polled on a credit budget) ─────────────────────────
+    private startTwelve() {
+        this.monitor.register(TWELVE_FEED, 'twelvedata', null);
+        this.every(2000, () => void this.pollTwelve());
+        void this.pollTwelve();
+    }
+    /** The chart timeframe a client is watching for an asset, if any. */
+    private watchedTf(assetId: AssetId): string | null {
+        const prefix = `bars:${assetId}:`;
+        for (const [ch, n] of this.demand) if (n > 0 && ch.startsWith(prefix) && twelveSupports(ch.slice(prefix.length))) return ch.slice(prefix.length);
+        return null;
+    }
+    /**
+     * One request per pass at most. A full quote (day range, change, market open or closed) every idle
+     * interval; while a chart of the asset is open, its last two bars every poll interval, which also gives
+     * the latest price. Nothing is asked for an asset nobody is looking at beyond the idle quote.
+     */
+    private async pollTwelve() {
+        const tw = this.twelve, now = Date.now();
+        if (!tw || this.twelveBusy || now < this.twelveBlockedUntil) return;
+        this.twelveBusy = true;
+        try {
+            for (const [assetId, st] of this.twelveState) {
+                const tfId = this.watchedTf(assetId);
+                if (now - st.quoteAt >= this.cfg.twelveIdleMs) {
+                    const q = await tw.quote(assetId);
+                    st.quoteAt = Date.now(); st.open = q.open;
+                    const row = this.rows.get(assetId);
+                    const next = { last: q.last, changePct: q.changePct, ts: q.ts ?? st.quoteAt, ...(q.high && q.low ? { high: q.high, low: q.low } : {}) };
+                    if (row) Object.assign(row, next);
+                    else this.rows.set(assetId, { assetId, volumeQuote: '0', high: q.high ?? q.last, low: q.low ?? q.last, spark: [], momentum: null, bias: null, biasConfidence: null, ...next });
+                    this.setTwelvePrice(assetId, D(q.last), st.open, tfId !== null);
+                } else if (tfId && now - st.seriesAt >= this.cfg.twelvePollMs) {
+                    const bars = await tw.series(assetId, tfId, 2);
+                    st.seriesAt = Date.now();
+                    for (const bar of bars.slice(-2)) { if (bar.closed) this.mergeIntoCache(assetId, tfId, bar); this.bus.publish({ ch: barsChannel(assetId, tfId), bar }); }
+                    const lastBar = bars[bars.length - 1], row = this.rows.get(assetId);
+                    if (lastBar) { if (row) { row.last = lastBar.c; row.ts = st.seriesAt; } this.setTwelvePrice(assetId, D(lastBar.c), st.open, true); }
+                } else continue;
+                this.monitor.set(TWELVE_FEED, 'LIVE'); this.monitor.touch(TWELVE_FEED);
+                break;
             }
-        });
-        this.every(5000, () => void this.pollTradfiBars());
+        } catch (e) {
+            if (e instanceof RateLimitedError) { this.twelveBlockedUntil = Math.max(e.until, Date.now() + 60_000); this.monitor.set(TWELVE_FEED, 'RATE_LIMITED', 'Twelve Data credit limit reached (per minute or per day)'); }
+            else { this.twelveBlockedUntil = Date.now() + 30_000; this.monitor.set(TWELVE_FEED, 'DISCONNECTED', errMsg(e)); }
+            log.throttled('warn', 'twelvedata', 5 * 60_000, 'twelve data request failed', { error: errMsg(e) });
+        } finally { this.twelveBusy = false; }
+    }
+    private setTwelvePrice(assetId: AssetId, price: Decimal, open: boolean, watched: boolean) {
+        const now = Date.now();
+        this.last.set(assetId, { price, ts: now });
+        // Fresh enough to trade on only while a chart is open and being refreshed; the idle quote is too old.
+        this.tradfiQuotes.set(assetId, { price, open: open && watched, polledAt: now, freshMs: this.cfg.twelvePollMs * 2 + 5000 });
+        this.changed.add(assetId);
+    }
+    private async twelveHistory(assetId: AssetId, tfId: string, limit: number): Promise<HistoryResponse> {
+        if (!this.twelve || !twelveSupports(tfId)) throw Object.assign(new Error(`No ${tfId} data for this instrument: the source has nothing finer than one minute.`), { statusCode: 400 });
+        const bars = await this.twelve.series(assetId, tfId, limit);
+        this.store.saveBars(assetId, tfId, bars.filter((b) => b.closed));
+        return { assetId, tf: tfId, bars: bars.slice(-limit), source: 'twelvedata' };
     }
     /** Refreshes the forming bar of every gold/forex/futures chart a client is watching. */
     private async pollTradfiBars() {
@@ -250,7 +325,7 @@ export class Ingest {
             for (const [ch, n] of this.demand) {
                 if (n <= 0 || !ch.startsWith('bars:')) continue;
                 const i = ch.lastIndexOf(':'), assetId = ch.slice(5, i) as AssetId, tfId = ch.slice(i + 1);
-                if (isCrypto(assetId) || !this.universe.has(assetId) || !yahooSupports(tfId)) continue;
+                if (isCrypto(assetId) || !this.universe.has(assetId) || this.twelveState.has(assetId) || !yahooSupports(tfId)) continue;
                 try {
                     const c = await this.yahoo.chart(assetId, tfId, true);
                     this.applyYahooMeta(assetId, c.meta);
@@ -442,6 +517,7 @@ export class Ingest {
         if (!t) throw new Error(`Unknown timeframe ${tfId}`);
         if (!this.universe.has(assetId)) throw new Error(`${assetId} is not in the configured universe`);
         limit = Math.min(1000, Math.max(1, limit));
+        if (this.twelveState.has(assetId)) return this.twelveHistory(assetId, tfId, limit);
         if (!isCrypto(assetId)) return this.yahooHistory(assetId, tfId, limit);
         if (isAgg(tfId)) {
             const base = await this.binance.klines(assetId, '1s', 1000);
@@ -480,7 +556,8 @@ export class Ingest {
     }
     private async refreshSparks() {
         for (const a of this.cfg.assets) {
-            const bars = await this.bars(a, '1h', 500, 9 * 60_000);
+            // Twelve Data history costs a credit per call, so its sparklines refresh a few times a day.
+            const bars = await this.bars(a, '1h', 500, this.twelveState.has(a) ? 6 * 3600e3 : 9 * 60_000);
             const row = this.rows.get(a);
             if (row && bars.length) {
                 row.spark = bars.slice(-24).map((b) => b.c);
@@ -489,7 +566,8 @@ export class Ingest {
                 row.momentum = lastR ? lastR.toFixed(2) : null;
                 this.changed.add(a);
             }
-            await new Promise((r) => setTimeout(r, 150));
+            // Yahoo and Twelve Data are asked slowly; the exchanges can take a quick sweep.
+            await new Promise((r) => setTimeout(r, isCrypto(a) ? 150 : 2000));
         }
     }
     private async refreshVolIndex() {

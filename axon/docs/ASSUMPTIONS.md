@@ -120,9 +120,10 @@ applies to the exchanges, agents and live trading, and these instruments sit bes
 - **A34. Paper only.** No live adapter accepts these IDs, so a live order for one cannot be sent. A
   position is plain price exposure in units of the underlying (1 = one ounce of gold, one euro): no
   contract multiplier, margin schedule, roll or swap charge is modelled.
-- **A35. Polled quotes and the price-age limit.** Quotes are polled every 5 s. While the market is open
-  (its last quote is within 20 minutes of the poll, which covers the futures delay) and the last poll is
-  under 20 s old, the price is re-asserted to the desk each second so the 5 s price-age check passes.
+- **A35. Polled quotes and the price-age limit.** Yahoo quotes are polled every 15 s (it answered 429 at
+  5 s during testing; a rate limit slows the poll further). While the market is open (its last quote is
+  within 20 minutes of the poll, which covers the futures delay) and the last poll is under 35 s old, the
+  price is re-asserted to the desk each second so the 5 s price-age check passes.
   When the market is closed or the feed is down nothing is sent and the risk engine refuses orders.
   Every other limit applies unchanged. There is no order book, so the slippage and liquidity checks do
   not run and fills use the last price plus the fixed no-book slippage.
@@ -130,3 +131,15 @@ applies to the exchanges, agents and live trading, and these instruments sit bes
   with no trade are left out. Volume is contracts for futures and absent for forex, so the watchlist
   shows no volume for these rows.
 - **A37. Agents** still analyse crypto assets only.
+- **A38. Spot gold through Twelve Data (optional).** With `TWELVEDATA_API_KEY` set, `FX:XAU-USD` ("GOLD
+  SPOT") is added; Yahoo has no spot gold, so there is no fallback for it. The key is sent in a header
+  and never placed in a URL. The free plan allows about 8 requests a minute and 800 a day, so the server
+  asks for one full quote every 5 minutes, and the last two bars every 15 s only while a chart of the
+  asset is open. That is roughly two hours of live chart a day on the free plan; after that the feed shows
+  `RATE_LIMITED` until the quota resets. Orders are accepted only while its chart is open and refreshing
+  (the 5-minute idle quote is too old to trade on) and Twelve Data reports the market open.
+  `AXON_TWELVEDATA_POLL_MS`, `AXON_TWELVEDATA_IDLE_MS` and `AXON_TWELVEDATA_SYMBOLS` adjust this for paid
+  plans. Built from Twelve Data's documented response shapes and checked against a local stand-in, not
+  against the real service.
+- **A39. `.env` file.** The server reads `axon/.env` at start-up if it exists; variables already set in
+  the environment win.

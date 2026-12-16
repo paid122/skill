@@ -2,7 +2,7 @@
 // or `CRYPTO:BASE-QUOTE-PERP` (perpetual swap) before it enters the system.
 // Two further classes are quoted through Yahoo Finance and are paper-trading only:
 // `FX:EUR-USD` (spot currency pair) and `FUT:GC-USD` (front-month future, by its root symbol).
-export type Venue = 'binance' | 'binance-futures' | 'coinbase' | 'bybit' | 'okx' | 'hyperliquid' | 'coingecko' | 'yahoo';
+export type Venue = 'binance' | 'binance-futures' | 'coinbase' | 'bybit' | 'okx' | 'hyperliquid' | 'coingecko' | 'yahoo' | 'twelvedata';
 export type AssetClass = 'CRYPTO' | 'FX' | 'FUT';
 export type AssetId = `${AssetClass}:${string}`;
 
@@ -62,6 +62,7 @@ export function toProvider(id: string, venue: Venue): string | null {
     const a = parseAssetId(id);
     if (!a) return null;
     if (venue === 'yahoo') return a.cls === 'FX' ? `${a.base}${a.quote}=X` : a.cls === 'FUT' ? `${a.base}=F` : null;
+    if (venue === 'twelvedata') return a.cls === 'FX' ? `${a.base}/${a.quote}` : null;
     if (a.cls !== 'CRYPTO') return null;
     switch (venue) {
         case 'binance': return a.perp ? null : `${a.base}${a.quote}`;
@@ -80,10 +81,12 @@ export const perpOf = (id: string): AssetId | null => { const a = parseAssetId(i
 export const baseOf = (id: string) => parseAssetId(id)?.base ?? id;
 /** Futures roots shown by name; anything else is shown as `ROOT FUT`. */
 export const FUTURE_NAMES: Record<string, string> = { GC: 'GOLD', SI: 'SILVER', HG: 'COPPER', CL: 'CRUDE OIL', NG: 'NAT GAS', ES: 'S&P 500', NQ: 'NASDAQ 100', YM: 'DOW', RTY: 'RUSSELL 2K' };
+/** Spot metals are quoted like currency pairs (XAU/USD) but shown by name. */
+export const METAL_NAMES: Record<string, string> = { XAU: 'GOLD SPOT', XAG: 'SILVER SPOT' };
 export const display = (id: string) => {
     const a = parseAssetId(id);
     if (!a) return id;
-    if (a.cls === 'FX') return `${a.base}/${a.quote}`;
+    if (a.cls === 'FX') return a.quote === 'USD' && METAL_NAMES[a.base] ? METAL_NAMES[a.base] : `${a.base}/${a.quote}`;
     if (a.cls === 'FUT') return FUTURE_NAMES[a.base] ?? `${a.base} FUT`;
     return `${a.base}-${a.quote}${a.perp ? ' PERP' : ''}`;
 };

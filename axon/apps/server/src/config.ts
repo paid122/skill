@@ -1,6 +1,13 @@
 // Every setting comes from the environment; see /.env.example for the documented list.
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { DEFAULT_LIMITS, DEFAULT_UNIVERSE, TRADFI_UNIVERSE, isCrypto, parseAssetId, toCanonical, validateLimits, type AssetId, type RiskLimits } from '@axon/core';
 
+// A .env file next to the workspace root (or in the working directory) is read at start-up, so a key can
+// be kept in a file on any OS. Variables already set in the environment win; a missing file is fine.
+for (const p of [join(dirname(fileURLToPath(import.meta.url)), '../../../.env'), join(process.cwd(), '.env')]) {
+    try { process.loadEnvFile(p); } catch { /* no file there */ }
+}
 const env = process.env;
 const int = (k: string, d: number) => { const v = Number.parseInt(env[k] ?? '', 10); return Number.isFinite(v) && v > 0 ? v : d; };
 const list = (k: string) => (env[k] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -46,7 +53,17 @@ const uni = universe();
 const venues = list('AXON_VENUES').filter((v): v is VenueName => (ALL_VENUES as readonly string[]).includes(v));
 
 const venueSet = new Set<VenueName>(venues.length ? venues : ALL_VENUES);
-const trad = tradfi(venueSet.has('yahoo'));
+/**
+ * Twelve Data serves spot gold and forex when TWELVEDATA_API_KEY is set. By default it carries only spot
+ * gold (FX:XAU-USD), which Yahoo does not have; AXON_TWELVEDATA_SYMBOLS moves more USD pairs onto it.
+ */
+const twelveKey = (env.TWELVEDATA_API_KEY ?? '').trim() || null;
+const twelveAssets: AssetId[] = !twelveKey ? [] : (() => {
+    const ids = list('AXON_TWELVEDATA_SYMBOLS').map((s) => toCanonical(s.includes(':') ? s : `FX:${s.replace('/', '-')}`)).filter((x): x is AssetId => { const a = x ? parseAssetId(x) : null; return !!a && a.cls === 'FX' && a.quote === 'USD'; });
+    return ids.length ? [...new Set(ids)] : ['FX:XAU-USD' as AssetId];
+})();
+const yahooAssets = tradfi(venueSet.has('yahoo')).filter((a) => !twelveAssets.includes(a));
+const trad = [...twelveAssets, ...yahooAssets];
 
 export const config = {
     version: '0.1.0',
@@ -56,6 +73,13 @@ export const config = {
     universe: uni,
     /** Gold, forex and futures (Yahoo; paper trading only). */
     tradfi: trad,
+    yahooAssets,
+    twelveKey,
+    twelveAssets,
+    twelveBaseUrl: env.TWELVEDATA_BASE_URL || 'https://api.twelvedata.com',
+    /** How often Twelve Data is asked while a chart of one of its assets is open, and while none is. */
+    twelvePollMs: Math.max(8000, int('AXON_TWELVEDATA_POLL_MS', 15_000)),
+    twelveIdleMs: Math.max(60_000, int('AXON_TWELVEDATA_IDLE_MS', 300_000)),
     /** Everything the terminal lists. */
     assets: [...uni, ...trad],
     venues: venueSet,

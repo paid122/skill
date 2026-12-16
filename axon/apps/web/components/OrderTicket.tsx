@@ -72,7 +72,7 @@ export function OrderTicket() {
     const failed = preview.decision?.checks.filter((c) => !c.passed) ?? [];
     const live_ = mode === 'LIVE_TRADING';
     return (
-        <Panel title="Order Ticket" feeds={[asset && !isCrypto(asset) ? 'yahoo' : 'tickers']} right={<span className={`badge ${!mode ? 'dim' : live_ ? 'down font-bold' : 'up'}`}>{!mode ? 'MODE UNKNOWN' : live_ ? 'LIVE TRADING' : 'PAPER TRADING'}</span>} className="h-full">
+        <Panel title="Order Ticket" feeds={[asset && !isCrypto(asset) ? (display(asset).endsWith('SPOT') ? 'twelvedata' : 'yahoo') : 'tickers']} right={<span className={`badge ${!mode ? 'dim' : live_ ? 'down font-bold' : 'up'}`}>{!mode ? 'MODE UNKNOWN' : live_ ? 'LIVE TRADING' : 'PAPER TRADING'}</span>} className="h-full">
             <div className="absolute inset-0 overflow-y-auto p-1.5 flex flex-col gap-[3px]">
                 {asset && !isCrypto(asset) && <div className="dim whitespace-nowrap overflow-hidden text-ellipsis shrink-0" title="Paper trading only. The quote is polled; futures are delayed about 10 minutes at the source. There is no order book, so fills use the last price. Orders are refused while the market is closed.">Paper only · {asset.startsWith('FUT:') ? 'quote delayed ~10 min' : 'polled quote'} · fills at last price</div>}
                 <div className="flex items-center gap-1.5">

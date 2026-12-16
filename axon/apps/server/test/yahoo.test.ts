@@ -80,3 +80,63 @@ describe('Yahoo batch quotes', () => {
         expect(out).toEqual([{ assetId: 'FUT:GC-USD', last: '3680.5', prevClose: '3738.1', high: '3680.5', low: '3674.1', ts: 160_000 }]);
     });
 });
+
+// ───────────────────────── Twelve Data ─────────────────────────
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { HttpClient, RateLimitedError } from '../src/net/http';
+import { TwelveRest, normTwelveQuote, normTwelveSeries, twelveError } from '../src/providers/twelvedata';
+
+describe('Twelve Data normalisers', () => {
+    it('turns a time series (newest first, decimal strings) into exact bars, oldest first', () => {
+        const now = Date.UTC(2026, 11, 16, 11, 41, 30);
+        const bars = normTwelveSeries({ status: 'ok', values: [
+            { datetime: '2026-12-16 11:41:00', open: '3651.12000', high: '3651.90000', low: '3650.80000', close: '3651.45000' },
+            { datetime: '2026-12-16 11:40:00', open: '3650.10000', high: '3651.30000', low: '3649.95000', close: '3651.12000' },
+            { datetime: 'garbage', open: '1', high: '1', low: '1', close: '1' },
+            { datetime: '2026-12-16 11:39:00', open: '3650', high: 'x', low: '3650', close: '3650' },
+        ] }, '1m', now)!;
+        expect(bars).toEqual([
+            { t: Date.UTC(2026, 11, 16, 11, 40), o: '3650.1', h: '3651.3', l: '3649.95', c: '3651.12', v: '0', bv: null, n: null, closed: true },
+            { t: Date.UTC(2026, 11, 16, 11, 41), o: '3651.12', h: '3651.9', l: '3650.8', c: '3651.45', v: '0', bv: null, n: null, closed: false },
+        ]);
+    });
+    it('reads daily dates as UTC days and has no sub-minute data', () => {
+        expect(normTwelveSeries({ values: [{ datetime: '2026-12-15', open: '1', high: '2', low: '1', close: '2' }] }, '1D', Date.UTC(2026, 11, 17))![0]).toMatchObject({ t: Date.UTC(2026, 11, 15), closed: true });
+        expect(normTwelveSeries({ values: [] }, '5s', 0)).toBeNull();
+        expect(normTwelveSeries({ status: 'error', code: 429 }, '1m', 0)).toBeNull();
+    });
+    it('reads a quote, its change and whether the market is open', () => {
+        expect(normTwelveQuote({ close: '3651.45', previous_close: '3700.00', high: '3705.1', low: '3640.2', timestamp: 1_797_421_260, is_market_open: true }))
+            .toEqual({ last: '3651.45', changePct: '-1.3122', high: '3705.1', low: '3640.2', ts: 1_797_421_260_000, open: true });
+        expect(normTwelveQuote({ close: '3651.45', is_market_open: false })).toMatchObject({ open: false, changePct: '0' });
+        expect(normTwelveQuote({ close: 'n/a' })).toBeNull();
+    });
+    it('recognises errors delivered with HTTP 200', () => {
+        expect(twelveError({ status: 'error', code: 429, message: 'You have run out of API credits for the current minute.' })).toEqual({ code: 429, message: 'You have run out of API credits for the current minute.' });
+        expect(twelveError({ status: 'ok', values: [] })).toBeNull();
+    });
+});
+
+describe('TwelveRest', () => {
+    it('sends the key in a header (never in the URL) and maps credit exhaustion to a rate-limit error', async () => {
+        const seen: { url: string; auth: string | undefined }[] = [];
+        let exhausted = false;
+        const srv = createServer((req, res) => {
+            seen.push({ url: req.url ?? '', auth: req.headers.authorization });
+            res.setHeader('content-type', 'application/json');
+            res.end(JSON.stringify(exhausted ? { status: 'error', code: 429, message: 'out of credits' } : { close: '3651.45', previous_close: '3700', is_market_open: true, timestamp: 1 }));
+        });
+        await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+        try {
+            const tw = new TwelveRest(new HttpClient(), 'SECRET-KEY', `http://127.0.0.1:${(srv.address() as AddressInfo).port}`);
+            expect((await tw.quote('FX:XAU-USD')).last).toBe('3651.45');
+            expect(seen[0].auth).toBe('apikey SECRET-KEY');
+            expect(seen[0].url).toBe('/quote?symbol=XAU%2FUSD&timezone=UTC');
+            expect(seen[0].url).not.toContain('SECRET');
+            exhausted = true;
+            await expect(tw.quote('FX:XAU-USD')).rejects.toBeInstanceOf(RateLimitedError);
+            await expect(tw.series('CRYPTO:BTC-USDT', '1m', 2)).rejects.toThrow(/no 1m candles/);
+        } finally { srv.close(); }
+    });
+});

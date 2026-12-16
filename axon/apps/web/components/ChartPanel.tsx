@@ -213,7 +213,7 @@ export function ChartPanel() {
                 <span className="w-px h-3 bg-line mx-1" />
                 {TYPES.map(([id, label]) => <button key={id} className={`btn ${view === 'chart' && type === id ? 'on' : ''}`} style={{ padding: '1px 4px' }} onClick={() => { setType(id); setView('chart'); }}>{label}</button>)}
                 <button className={`btn ${view === 'depth' ? 'on' : ''}`} style={{ padding: '1px 4px' }} disabled={polled} title={polled ? 'No order book for this instrument' : undefined} onClick={() => setView(view === 'depth' ? 'chart' : 'depth')}>DEPTH</button>
-                <span className="ml-auto flex items-center gap-1.5"><FeedBadge feeds={polled ? ['yahoo'] : view === 'depth' ? ['book'] : ['klines', 'trades']} /></span>
+                <span className="ml-auto flex items-center gap-1.5"><FeedBadge feeds={polled ? [status.source?.startsWith('twelvedata') ? 'twelvedata' : 'yahoo'] : view === 'depth' ? ['book'] : ['klines', 'trades']} /></span>
             </header>
             <div className="flex items-center gap-1 h-[22px] shrink-0 px-1.5 border-b border-line overflow-hidden">
                 {STUDY_IDS.map((id) => <button key={id} className={`btn ${studies.has(id) ? 'on' : ''}`} style={{ padding: '1px 4px' }} onClick={() => toggle(id)}>{STUDY_LABELS[id]}</button>)}
