@@ -174,3 +174,15 @@ applies to the exchanges, agents and live trading, and these instruments sit bes
   distance from entry to stop, rounded down to 6 decimals, in decimal arithmetic. It ignores fees and
   slippage, so the real loss at the stop is slightly larger. The deterministic risk engine still checks
   the resulting order and can reject it.
+- **A49. Past evidence for a signal.** For each condition true now, the briefing and the scanner show what
+  followed its earlier appearances in the same instrument's loaded daily history (about 400 days): how
+  often the close 5 or 20 days later was higher, and the average move, beside the same measure for every
+  day. An appearance is counted once, on the day the condition becomes true. Each day is judged only on
+  bars up to that day. Samples are small, and the screen says so when there are fewer than 15 cases.
+- **A50. Replay (practice mode).** `REPLAY` rewinds a chart over the real history already loaded and steps
+  forward one closed bar at a time. Its practice position fills at the close of the bar shown with no
+  fees, slippage or liquidity limit, so real results would be worse; it is kept in the browser, is
+  separate from the paper account, and is discarded on exit. Live bars keep being collected meanwhile.
+- **A51. Track record.** The P&L tab adds net return on closed trades, realised maximum drawdown, best and
+  worst trade and the longest losing run. `EXPORT TRACK RECORD (CSV)` writes every closed trade with its
+  stored decimal values and marks each row PAPER or LIVE. A paper record is not proof of real trading.

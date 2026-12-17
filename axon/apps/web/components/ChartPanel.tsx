@@ -1,11 +1,11 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { D, Decimal, barsChannel, baseOf, display, isCrypto, parseNum, perpOf, tf as tfOf, ZERO, type Bar } from '@axon/core';
+import { D, Decimal, barsChannel, baseOf, display, isCrypto, parseNum, perpOf, practiceFill, practiceStart, practiceUnrealized, tf as tfOf, ZERO, type Bar, type PracticeState } from '@axon/core';
 import { AxonChart, type DrawKind, type Drawing, type PriceLine, type Theme } from '@/chart/AxonChart';
 import { STUDY_IDS, STUDY_LABELS, computeProfile, computeStudies, toCBar, type StudyId } from '@/chart/studies';
 import { api, errText } from '@/lib/api';
 import { drawingKey, loadDrawings, onSync, pullDrawings, saveDrawings, syncState } from '@/lib/drawings';
-import { fCompact, fPct, fPrice, fQty, fTime } from '@/lib/format';
+import { fCompact, fDateTime, fNum, fPct, fPrice, fQty, fSigned, fTime, isPositive, numOrNull, signClass } from '@/lib/format';
 import { matchFeeds } from '@/lib/hooks';
 import { live } from '@/lib/live';
 import { useStore } from '@/lib/store';
@@ -43,6 +43,11 @@ export function ChartPanel({ slot = 0 }: { slot?: number }) {
     const [tool, setTool] = useState<DrawKind | null>(null), [selected, setSelected] = useState<Drawing | null>(null);
     const [status, setStatus] = useState<{ source: string | null; error: string | null; loadedAt: number | null; lastBarAt: number | null }>({ source: null, error: null, loadedAt: null, lastBarAt: null });
     const [sync, setSync] = useState(syncState());
+    // Replay: the chart is rewound and stepped forward over real history; live bars keep collecting in `rp.full`.
+    const rp = useRef<{ full: Bar[]; n: number } | null>(null);
+    const [replay, setReplay] = useState<{ n: number; total: number; playing: boolean } | null>(null);
+    const [prac, setPrac] = useState<PracticeState>(practiceStart), [rq, setRq] = useState(''), [speed, setSpeed] = useState(600), [rmsg, setRmsg] = useState<string | null>(null);
+    const keys = useRef<{ step: () => void; toggle: () => void }>({ step: () => {}, toggle: () => {} });
     const cfg = useRef({ studies, type, profile }); // read by the throttled recompute
     useEffect(() => { cfg.current = { studies, type, profile }; });
     const recompute = useRef<(now?: boolean) => void>(() => {});
@@ -101,6 +106,8 @@ export function ChartPanel({ slot = 0 }: { slot?: number }) {
             if (!isActive.current || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
             if (e.key === 'Escape') c.cancel();
             if (e.key === 'Delete' || e.key === 'Backspace') c.deleteSelected();
+            if (rp.current && e.key === 'ArrowRight') { e.preventDefault(); keys.current.step(); }
+            if (rp.current && e.key === ' ') { e.preventDefault(); keys.current.toggle(); }
         };
         window.addEventListener('keydown', key);
         return () => { offTheme(); window.removeEventListener('keydown', key); if (timer) clearTimeout(timer); c.destroy(); chart.current = null; };
@@ -112,15 +119,17 @@ export function ChartPanel({ slot = 0 }: { slot?: number }) {
     useEffect(() => {
         const c = chart.current; if (!c) return;
         bars.current = []; c.setData([], tfMs);
+        rp.current = null; setReplay(null); setPrac(practiceStart()); setRmsg(null);
         setStatus({ source: null, error: null, loadedAt: null, lastBarAt: null });
         if (!asset) { c.setMessage(conn === 'LIVE' ? 'No asset selected.' : 'DISCONNECTED: no market data. Waiting for the AXON server…'); return; }
         let dead = false, retry: ReturnType<typeof setTimeout> | null = null;
         const queued: Bar[] = [];
         let loaded = false;
         const apply = (b: Bar) => {
-            const arr = bars.current, last = arr[arr.length - 1];
+            const arr = rp.current ? rp.current.full : bars.current, last = arr[arr.length - 1];
             if (last && b.t < last.t) return; // late bar for an already-closed period: history is authoritative
             if (last && last.t === b.t) arr[arr.length - 1] = b; else arr.push(b);
+            if (rp.current) return; // replaying: keep collecting, do not draw
             c.update(toCBar(b));
             recompute.current();
         };
@@ -187,6 +196,10 @@ export function ChartPanel({ slot = 0 }: { slot?: number }) {
     useEffect(() => {
         const c = chart.current; if (!c) return;
         const lines: PriceLine[] = [];
+        if (replay) {
+            if (!prac.qty.isZero()) lines.push({ id: 'practice', price: prac.avg.toNumber(), color: '#4DA3FF', label: `PRACTICE ${prac.qty.gt(0) ? 'LONG' : 'SHORT'} ${fQty(prac.qty.abs())} @ ${fPrice(prac.avg)}` });
+            c.setLines(lines); return;
+        }
         const pos = account?.positions.find((p) => p.assetId === asset);
         if (pos && !D(pos.qty).isZero()) {
             lines.push({ id: 'entry', price: Number(pos.avgEntry), color: '#4DA3FF', label: `${D(pos.qty).gt(0) ? 'LONG' : 'SHORT'} ${fQty(D(pos.qty).abs())} @ ${fPrice(pos.avgEntry)}` });
@@ -196,7 +209,53 @@ export function ChartPanel({ slot = 0 }: { slot?: number }) {
         for (const o of orders) if (o.assetId === asset && (o.status === 'OPEN' || o.status === 'PARTIALLY_FILLED') && o.limitPrice) lines.push({ id: o.id, price: Number(o.limitPrice), color: '#FFD23F', label: `${o.side.toUpperCase()} LMT ${fQty(o.qty)}`, dashed: true });
         for (const a of priceAlerts) if (a.assetId === asset && !a.firedAt) lines.push({ id: a.id, price: Number(a.price), color: '#C77DFF', label: `ALERT ${a.dir === 'above' ? '≥' : '≤'} ${fPrice(a.price)}`, dashed: true });
         c.setLines(lines);
-    }, [account, orders, asset, priceAlerts]);
+    }, [account, orders, asset, priceAlerts, !!replay, prac]);
+
+    // ───── replay controls ─────
+    const closedCount = (xs: Bar[]) => { let n = xs.length; while (n > 0 && !xs[n - 1].closed) n--; return n; };
+    const startReplay = (back: number) => {
+        const c = chart.current; if (!c) return;
+        const full = rp.current ? rp.current.full : bars.current, total = closedCount(full);
+        if (total < 60) { setRmsg('Replay needs at least 60 closed bars of history on this chart.'); return; }
+        const n = Math.max(30, total - back);
+        rp.current = { full, n };
+        bars.current = full.slice(0, n);
+        c.setData(bars.current.map(toCBar), tfMs); recompute.current(true);
+        setPrac(practiceStart()); setRmsg(null); setReplay({ n, total, playing: false });
+    };
+    const stepReplay = () => {
+        const r = rp.current, c = chart.current; if (!r || !c) return;
+        const total = closedCount(r.full);
+        if (r.n >= total) { setReplay({ n: r.n, total, playing: false }); setRmsg('Reached the present. EXIT returns to the live chart.'); return; }
+        const b = r.full[r.n]; r.n++;
+        bars.current.push(b); c.update(toCBar(b)); recompute.current();
+        setReplay((s) => (s ? { ...s, n: r.n, total } : s));
+    };
+    const exitReplay = () => {
+        const r = rp.current, c = chart.current; if (!r || !c) return;
+        rp.current = null; bars.current = r.full;
+        c.setData(bars.current.map(toCBar), tfMs); recompute.current(true);
+        setReplay(null); setRmsg(null);
+    };
+    keys.current = { step: stepReplay, toggle: () => setReplay((s) => (s ? { ...s, playing: !s.playing } : s)) };
+    useEffect(() => {
+        if (!replay?.playing) return;
+        const t = setInterval(() => keys.current.step(), speed);
+        return () => clearInterval(t);
+    }, [replay?.playing, speed]);
+    useEffect(() => {
+        const on = () => { if (isActive.current) { if (rp.current) exitReplay(); else startReplay(200); } };
+        window.addEventListener('axon:replay', on);
+        return () => window.removeEventListener('axon:replay', on);
+    });
+    const rBar = replay ? bars.current[bars.current.length - 1] : null, rPx = rBar ? D(rBar.c) : null;
+    const rQty = () => (isPositive(rq) ? D(numOrNull(rq)!) : rPx ? D(10_000).div(rPx).toDecimalPlaces(6, Decimal.ROUND_DOWN) : null);
+    const practice = (side: 'buy' | 'sell' | 'flat') => {
+        if (!rBar || !rPx) return;
+        if (side === 'flat') { if (!prac.qty.isZero()) setPrac(practiceFill(prac, prac.qty.gt(0) ? 'sell' : 'buy', prac.qty.abs(), rPx, rBar.t)); return; }
+        const q = rQty(); if (q && q.gt(0)) setPrac(practiceFill(prac, side, q, rPx, rBar.t));
+    };
+    const rWins = prac.closed.filter((x) => x.gt(0)).length, rUnreal = rPx ? practiceUnrealized(prac, rPx) : ZERO;
 
     const pickTool = (k: DrawKind) => chart.current?.setTool(tool === k ? null : k);
     const toggle = (id: StudyId) => setStudies((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -234,8 +293,30 @@ export function ChartPanel({ slot = 0 }: { slot?: number }) {
                 {TOOLS.map(([k, label, title]) => <button key={k} className={`btn ${tool === k ? 'on' : ''}`} style={{ padding: '1px 4px' }} title={title} onClick={() => pickTool(k)}>{label}</button>)}
                 {selected && <button className="btn" style={{ padding: '1px 4px' }} onClick={() => chart.current?.deleteSelected()}>DEL</button>}
                 {selected && (selected.kind === 'long' || selected.kind === 'short') && <button className="btn amber" style={{ padding: '1px 4px' }} title="Copy entry, stop and target into the order ticket" onClick={toTicket}>→TICKET</button>}
+                <span className="w-px h-3 bg-line mx-1" />
+                <button className={`btn ${replay ? 'on' : ''}`} style={{ padding: '1px 4px' }} title="Practice mode: rewind this chart and step forward one bar at a time over real history, with a separate practice position" onClick={() => (replay ? exitReplay() : startReplay(200))}>REPLAY</button>
                 <button className="btn" style={{ padding: '1px 4px' }} title="Remove every drawing on this asset and timeframe" onClick={() => { if (window.confirm('Remove all drawings on this chart?')) chart.current?.clearDrawings(); }}>CLR</button>
             </div>
+            {rmsg && !replay && <div className="px-1.5 h-[18px] shrink-0 border-b border-line warn whitespace-nowrap overflow-hidden">{rmsg}</div>}
+            {replay && rBar && (
+                <div className="flex items-center gap-1.5 h-[22px] shrink-0 px-1.5 border-b border-amber overflow-x-auto overflow-y-hidden noscroll whitespace-nowrap *:shrink-0" role="toolbar" aria-label="Replay">
+                    <span className="amber font-bold">REPLAY</span>
+                    <span title="Bar shown, out of the closed bars loaded">{fDateTime(rBar.t)} UTC <span className="dim">· bar {replay.n} of {replay.total}</span></span>
+                    <button className="btn" onClick={stepReplay} title="Right arrow">STEP ▶</button>
+                    <button className={`btn ${replay.playing ? 'on' : ''}`} onClick={() => keys.current.toggle()} title="Space">{replay.playing ? 'PAUSE' : 'PLAY'}</button>
+                    <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} aria-label="Replay speed" style={{ height: 18, padding: '0 2px', width: 66 }}><option value={1200}>slow</option><option value={600}>normal</option><option value={200}>fast</option></select>
+                    <select value="" onChange={(e) => { if (e.target.value) startReplay(Number(e.target.value)); }} aria-label="Rewind" style={{ height: 18, padding: '0 2px', width: 84 }}><option value="">rewind…</option><option value={100}>100 bars back</option><option value={200}>200 bars back</option><option value={500}>500 bars back</option></select>
+                    <span className="w-px h-3 bg-line mx-1" />
+                    <input value={rq} onChange={(e) => setRq(e.target.value)} placeholder={rQty() ? `${rQty()!.toFixed()} ($10k)` : 'qty'} aria-label="Practice quantity" inputMode="decimal" className="text-right" style={{ width: 118, height: 18 }} />
+                    <button className="btn up" onClick={() => practice('buy')}>BUY</button><button className="btn down" onClick={() => practice('sell')}>SELL</button><button className="btn" onClick={() => practice('flat')} disabled={prac.qty.isZero()}>FLAT</button>
+                    <span><span className="dim">POS </span>{prac.qty.isZero() ? 'flat' : <span className={prac.qty.gt(0) ? 'up' : 'down'}>{prac.qty.gt(0) ? 'LONG' : 'SHORT'} {fQty(prac.qty.abs())}</span>}</span>
+                    <span><span className="dim">OPEN </span><span className={signClass(rUnreal)}>{fSigned(rUnreal)}</span></span>
+                    <span><span className="dim">CLOSED </span><span className={signClass(prac.realized)}>{fSigned(prac.realized)}</span></span>
+                    <span className="dim">{prac.closed.length ? `${rWins} of ${prac.closed.length} closes won` : 'no closes yet'}</span>
+                    <button className="btn ml-auto" onClick={exitReplay}>EXIT</button>
+                    <span className="dim" title="Practice fills happen at the close of the bar shown, with no fees or slippage, so real results would be somewhat worse. This is separate from your paper account; the order ticket still trades the live market.">practice only: fills at this bar’s close, no fees{rmsg ? ` · ${rmsg}` : ''}</span>
+                </div>
+            )}
             <div className="flex-1 min-h-0 relative">
                 <div ref={host} className="absolute inset-0" style={{ visibility: view === 'chart' ? 'visible' : 'hidden' }} />
                 {view === 'depth' && <DepthChart />}
@@ -252,6 +333,7 @@ export function ChartPanel({ slot = 0 }: { slot?: number }) {
             </div>
             <footer className="flex items-center gap-3 h-[18px] shrink-0 px-1.5 border-t border-line dim overflow-hidden whitespace-nowrap">
                 <span>source: {status.source ?? '—'}</span>
+                {replay && <span className="amber">REPLAY of real history: not live prices. {fNum(D(replay.total - replay.n), 0)} bars to the present.</span>}
                 <span>history: {status.loadedAt ? `${bars.current.length} bars @ ${fTime(status.loadedAt)} UTC` : status.error ? <span className="down">{status.error}</span> : '—'}</span>
                 <span>last live bar: {status.lastBarAt ? `${fTime(status.lastBarAt)} UTC` : 'none received'}</span>
                 <span className="ml-auto" title="Drawings are saved in this browser and synced to the server profile. Wheel zooms, drag pans, double-click resets, Del removes the selected drawing, Esc cancels a tool.">drawings: <span className={sync === 'server-unreachable' ? 'warn' : ''}>{sync}</span></span>

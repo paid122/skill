@@ -1,11 +1,11 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { SCREEN_TAGS, display, screenDaily, type AssetId, type DailyScreen, type ScreenTag } from '@axon/core';
+import { SCREEN_TAGS, display, screenDaily, signalHistory, type AssetId, type Bar, type DailyScreen, type ScreenTag } from '@axon/core';
 import { loadDaily } from '@/lib/daily';
 import { fAge, fPct, fPrice, signClass } from '@/lib/format';
 import { useStore } from '@/lib/store';
 
-type Row = { id: AssetId; s: DailyScreen };
+type Row = { id: AssetId; s: DailyScreen; bars: Bar[] };
 type SortKey = 'name' | 'chg1' | 'chg5' | 'chg20' | 'rsi' | 'range' | 'atr' | 'vol' | 'hi';
 const TAG_CLASS: Partial<Record<ScreenTag, string>> = { OVERSOLD: 'up', BREAKOUT: 'up', UPTREND: 'up', 'GOLDEN CROSS': 'up', 'NEAR HIGH': 'up', OVERBOUGHT: 'down', BREAKDOWN: 'down', DOWNTREND: 'down', 'DEATH CROSS': 'down', 'NEAR LOW': 'down', 'HIGH VOLUME': 'amber' };
 const num = (r: Row, k: SortKey): number | null => {
@@ -26,7 +26,7 @@ export function Scanner() {
         void loadDaily(universe, (d, t) => { if (!dead) setProg([d, t]); }, run > 0).then((d) => {
             if (dead) return;
             const out: Row[] = [], few: string[] = [];
-            for (const [id, bars] of d.bars) { const s = screenDaily(bars); if (s) out.push({ id, s }); else few.push(display(id)); }
+            for (const [id, bars] of d.bars) { const s = screenDaily(bars); if (s) out.push({ id, s, bars }); else few.push(display(id)); }
             setRows(out); setFailed(d.failed); setShort(few); setAt(d.at);
         });
         return () => { dead = true; };
@@ -41,6 +41,8 @@ export function Scanner() {
             return x === null ? 1 : y === null ? -1 : (x - y) * sort.dir;
         });
     }, [rows, filter, sort]);
+    const testable = filter !== 'ALL' && filter !== 'NEAR HIGH' && filter !== 'NEAR LOW';
+    const past = useMemo(() => new Map(testable ? shown.map((r) => [r.id, signalHistory(r.bars, filter as ScreenTag, 5)]) : []), [shown, filter, testable]);
     const th = (k: SortKey, label: string, title?: string) => <th title={title} className="cursor-pointer hover:text-text" onClick={() => setSort((s) => ({ k, dir: s.k === k ? (s.dir === 1 ? -1 : 1) : -1 }))}>{label}{sort.k === k ? (sort.dir === 1 ? '▲' : '▼') : ''}</th>;
 
     return (
@@ -58,6 +60,7 @@ export function Scanner() {
                             <th className="l cursor-pointer" onClick={() => setSort((s) => ({ k: 'name', dir: s.k === 'name' && s.dir === 1 ? -1 : 1 }))}>INSTRUMENT</th><th>CLOSE</th>
                             {th('chg1', '1D')}{th('chg5', '5D')}{th('chg20', '20D')}{th('rsi', 'RSI', 'RSI(14) on daily closes')}{th('range', '20D RANGE', '0 = at the 20-day low, 100 = at the 20-day high')}
                             {th('atr', 'DAY MOVE', 'Average true range (14) as a share of price: a typical day’s travel')}{th('vol', 'VOL×', 'Last day’s volume over its 20-day average')}{th('hi', 'FROM HIGH', 'Distance from the highest close in the history loaded')}
+                            {testable && <th title={`What followed each earlier time ${filter} newly appeared on this instrument: how often the close 5 days later was higher, and the average move, against the same measure for any 5-day stretch.`}>5 DAYS AFTER, IN THE PAST</th>}
                             <th className="l">SIGNALS</th><th />
                         </tr></thead>
                         <tbody>{shown.map(({ id, s }) => (
@@ -67,6 +70,7 @@ export function Scanner() {
                                 <td className={s.rsi?.lt(30) ? 'up' : s.rsi?.gt(70) ? 'down' : ''}>{s.rsi ? s.rsi.toFixed(0) : '—'}</td>
                                 <td>{s.rangePos ? s.rangePos.toFixed(0) : '—'}</td><td>{s.atrPct ? `${s.atrPct.toFixed(2)}%` : '—'}</td>
                                 <td className={s.volRatio?.gt(2) ? 'amber' : ''}>{s.volRatio ? `${s.volRatio.toFixed(2)}×` : '—'}</td><td className="dim">{s.fromHiPct.toFixed(1)}%</td>
+                                {testable && (() => { const h = past.get(id); return <td className={!h || !h.n ? 'dim' : h.n < 5 ? 'warn' : ''} style={{ maxWidth: 'none' }}>{!h ? '—' : !h.n ? 'never before' : `up ${h.up}/${h.n}, avg ${fPct(h.avgPct, 1)} (any: ${fPct(h.baseAvgPct, 1)})`}</td>; })()}
                                 <td className="l" style={{ maxWidth: 'none', overflow: 'visible', width: 330 }}>{s.tags.length ? s.tags.map((t) => <span key={t} className={`${TAG_CLASS[t] ?? ''} mr-2`}>{t}</span>) : <span className="dim">none</span>}</td>
                                 <td><button className="btn" onClick={(e) => { e.stopPropagation(); select(id); setOverlay('brief'); }}>BRIEF</button></td>
                             </tr>

@@ -14,7 +14,7 @@ const TABS: Record<string, [ConsoleTab, string]> = {
 const FUNCTIONS: [string, string][] = [
     ...Object.entries(TABS).map(([k, v]) => [k, v[1]] as [string, string]),
     ['OVW', 'Market overview: movers, sessions, correlations'], ['GRID', 'GRID 1|2|4|6: number of charts'], ['THEME', 'THEME BLACK|AXON: colour scheme'],
-    ['ALERT', 'ALERT <symbol> <price>: price alert'], ['SCAN', 'SCAN [OVERSOLD|BREAKOUT|UPTREND…]: scanner'], ['BRIEF', 'BRIEF [symbol]: plain-English briefing'], ['HELP', 'Commands and keys'],
+    ['ALERT', 'ALERT <symbol> <price>: price alert'], ['SCAN', 'SCAN [OVERSOLD|BREAKOUT|UPTREND…]: scanner'], ['BRIEF', 'BRIEF [symbol]: plain-English briefing'], ['REPLAY', 'Practice mode: replay the active chart bar by bar'], ['HELP', 'Commands and keys'],
 ];
 /** Other names people type for a futures root or a metal. */
 const ALIASES: Record<string, string[]> = {
@@ -102,6 +102,7 @@ export function runCommand(input: string): CmdResult {
         s.setOverlay('brief');
         return { ok: true, message: `Briefing: ${display(sym)}` };
     }
+    if (head === 'REPLAY' || head === 'PRACTICE') { window.dispatchEvent(new Event('axon:replay')); return { ok: true, message: 'Replay toggled on the active chart: step with the right arrow, play with space.' }; }
     if (head === 'GRID') {
         const n = Number(rest[0]);
         if (!(LAYOUTS as number[]).includes(n)) return { ok: false, message: 'GRID takes 1, 2, 4 or 6.' };

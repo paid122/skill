@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { D, ZERO, display, quant, type AccountSnapshot } from '@axon/core';
+import { D, Decimal, ZERO, display, quant, type AccountSnapshot, type ClosedTrade } from '@axon/core';
 import { api, errText } from '@/lib/api';
 import { fDateTime, fNum, fPct, fPrice, fQty, fSigned, fTime, numOrNull, signClass } from '@/lib/format';
 import { palette } from '@/lib/theme';
@@ -89,6 +89,18 @@ export function Orders() {
     );
 }
 
+/** Closed trades as CSV. Values are the stored decimal strings, untouched. Every row carries the account mode. */
+function exportTrades(trades: ClosedTrade[], mode: string) {
+    const head = ['closed_utc', 'opened_utc', 'instrument', 'direction', 'qty', 'entry', 'exit', 'pnl_usd', 'fees_usd', 'exit_reason', 'held_seconds', 'account'];
+    const iso = (t: number) => new Date(t).toISOString();
+    const rows = [...trades].sort((a, b) => a.closedAt - b.closedAt).map((t) => [iso(t.closedAt), iso(t.openedAt), display(t.assetId), t.direction, t.qty, t.entry, t.exit, t.pnl, t.fees, t.reason, String(Math.max(0, Math.round((t.closedAt - t.openedAt) / 1000))), mode === 'LIVE_TRADING' ? 'LIVE' : 'PAPER']);
+    const csv = [head, ...rows].map((r) => r.map((c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = `axon-track-record-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click(); URL.revokeObjectURL(a.href);
+}
+
 export function Trades() {
     const trades = useStore((s) => s.trades), fills = useStore((s) => s.fills);
     const [view, setView] = useState<'closed' | 'fills'>('closed');
@@ -97,6 +109,7 @@ export function Trades() {
             <div className="flex gap-1 px-1.5 py-[2px] sticky top-0 bg-panel z-[2]">
                 <button className={`btn ${view === 'closed' ? 'on' : ''}`} onClick={() => setView('closed')}>CLOSED TRADES {trades.length}</button>
                 <button className={`btn ${view === 'fills' ? 'on' : ''}`} onClick={() => setView('fills')}>FILLS {fills.length}</button>
+                <button className="btn ml-auto" disabled={!trades.length} title="Download every closed trade as a spreadsheet file. Each row is marked PAPER or LIVE." onClick={() => exportTrades(trades, useStore.getState().account?.mode ?? 'PAPER_TRADING')}>EXPORT TRACK RECORD (CSV)</button>
             </div>
             {view === 'closed' ? (
                 <table>
@@ -155,6 +168,11 @@ export function Pnl() {
     const asc = [...trades].sort((x, y) => x.closedAt - y.closedAt);
     let acc = D(a.startingEquity);
     const curve = [{ t: asc[0]?.openedAt ?? a.ts, v: acc.toFixed() }, ...asc.map((t) => { acc = acc.plus(t.pnl); return { t: t.closedAt, v: acc.toFixed() }; })];
+    // Track-record measures on the realised path. Decimal throughout.
+    const eq = curve.map((p) => D(p.v)), dd = eq.length >= 2 ? quant.maxDrawdown(eq).maxDd : null;
+    const pnls = asc.map((t) => D(t.pnl)), best = pnls.length ? Decimal.max(...pnls) : null, worst = pnls.length ? Decimal.min(...pnls) : null;
+    let streak = 0, worstStreak = 0; for (const p of pnls) { streak = p.lt(0) ? streak + 1 : 0; worstStreak = Math.max(worstStreak, streak); }
+    const ret = D(a.startingEquity).gt(0) && eq.length >= 2 ? eq[eq.length - 1].div(a.startingEquity).minus(1).times(100) : null; // net of fees
     const lossLimit = limits ? D(limits.maxDailyLossPct) : null, used = lossLimit && D(a.dailyPnlPct).lt(0) ? D(a.dailyPnlPct).abs().div(lossLimit).times(100) : ZERO;
     return (
         <div className="grid grid-cols-[260px_260px_1fr] gap-2 p-1.5">
@@ -169,6 +187,8 @@ export function Pnl() {
                 <div className="h-[5px] bg-bg border-b border-line"><div className="h-full" style={{ width: `${Math.min(100, used.toNumber())}%`, background: used.gte(80) ? '#FF1744' : '#FFD23F' }} /></div>
                 <Stat label="CLOSED TRADES" value={String(st.trades)} /><Stat label="WIN RATE" value={st.winRate ? `${st.winRate.times(100).toFixed(1)}%` : '—'} />
                 <Stat label="PROFIT FACTOR" value={st.profitFactor ? st.profitFactor.toFixed(2) : st.trades ? 'n/a (no losses)' : '—'} /><Stat label="EXPECTANCY / TRADE" value={st.expectancy ? fSigned(st.expectancy) : '—'} cls={signClass(st.expectancy)} />
+                <Stat label="NET RETURN (CLOSED TRADES)" value={ret ? fPct(ret, 3) : '—'} cls={signClass(ret)} /><Stat label="MAX DRAWDOWN (REALISED)" value={dd ? `-${dd.times(100).toFixed(2)}%` : '—'} cls={dd && dd.gt(0) ? 'down' : ''} />
+                <Stat label="BEST / WORST TRADE" value={`${best ? fSigned(best) : '—'} / ${worst ? fSigned(worst) : '—'}`} /><Stat label="LONGEST LOSING RUN" value={pnls.length ? `${worstStreak} trade${worstStreak === 1 ? '' : 's'}` : '—'} />
                 <Stat label="AVG WIN / AVG LOSS" value={`${st.avgWin ? fSigned(st.avgWin) : '—'} / ${st.avgLoss ? fSigned(st.avgLoss) : '—'}`} />
             </div>
             <div className="min-w-0">

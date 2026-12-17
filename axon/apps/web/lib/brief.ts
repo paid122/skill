@@ -1,6 +1,6 @@
 // A plain-English briefing for one instrument. Every sentence is built from numbers computed on real
 // bars and live state; no language model writes it and nothing is forecast.
-import { D, display, isCrypto, type AgentSignal, type AssetId, type DailyScreen, type Decimal, type TradeHypothesis } from '@axon/core';
+import { D, display, isCrypto, type AgentSignal, type AssetId, type DailyScreen, type Decimal, type SignalStudy, type TradeHypothesis } from '@axon/core';
 import { fPct, fPrice } from './format';
 
 export interface BriefLine { head: string; text: string; tone?: 'up' | 'down' | 'warn' }
@@ -8,7 +8,7 @@ export interface Peer { id: AssetId; r: Decimal; n: number }
 
 const f1 = (d: Decimal) => d.toFixed(1);
 
-export function buildBrief(id: AssetId, s: DailyScreen, ticker: { last: string; changePct: string } | undefined, peers: Peer[], signals: AgentSignal[], hyps: TradeHypothesis[]): BriefLine[] {
+export function buildBrief(id: AssetId, s: DailyScreen, ticker: { last: string; changePct: string } | undefined, peers: Peer[], signals: AgentSignal[], hyps: TradeHypothesis[], studies: SignalStudy[] = []): BriefLine[] {
     const name = display(id), out: BriefLine[] = [];
     if (ticker) { const c = D(ticker.changePct); out.push({ head: 'NOW', tone: c.gt(0) ? 'up' : c.lt(0) ? 'down' : undefined, text: `${name} is at ${fPrice(ticker.last)}, ${c.isZero() ? 'unchanged' : `${c.gt(0) ? 'up' : 'down'} ${c.abs().toFixed(2)}%`} over 24 hours.` }); }
     const moves = [s.chg5 ? `${fPct(s.chg5, 1)} over 5 days` : null, s.chg20 ? `${fPct(s.chg20, 1)} over 20 days` : null].filter(Boolean).join(', ');
@@ -35,6 +35,16 @@ export function buildBrief(id: AssetId, s: DailyScreen, ticker: { last: string; 
         const top = [...strong].sort((a, b) => b.r.cmp(a.r)).filter((p) => p.r.gt(0)).slice(0, 3), opp = [...strong].sort((a, b) => a.r.cmp(b.r)).filter((p) => p.r.lt(0)).slice(0, 2);
         const fmt = (xs: Peer[]) => xs.map((p) => `${display(p.id)} (${p.r.toFixed(2)})`).join(', ');
         out.push({ head: 'MOVES WITH', text: top.length || opp.length ? `${top.length ? `Over the last 60 shared trading days it has moved with ${fmt(top)}.` : ''}${opp.length ? ` It has moved against ${fmt(opp)}.` : ''} Holding several of the first group is close to holding one bigger position.`.trim() : `No instrument in the watchlist has a daily correlation of 0.5 or more with it over the last 60 shared days (${peers.length} compared).` });
+    }
+
+    // What followed each past appearance of the conditions that are true now, in this instrument's own history.
+    const byTag = new Map<string, SignalStudy[]>();
+    for (const x of studies) byTag.set(x.tag, [...(byTag.get(x.tag) ?? []), x]);
+    for (const [tag, xs] of byTag) {
+        const n = xs[0].n;
+        if (!n) { out.push({ head: `PAST: ${tag}`, text: `${tag} is true now, but it has not newly appeared before in the ${s.bars} days loaded, so there is no past to compare with.` }); continue; }
+        const part = xs.filter((x) => x.n > 0 && x.avgPct && x.baseAvgPct).map((x) => `${x.horizon} days later price was higher ${x.up} of ${x.n} times, average ${fPct(x.avgPct, 1)} (any ${x.horizon}-day stretch: higher ${(x.baseUp / x.baseN * 100).toFixed(0)}% of the time, average ${fPct(x.baseAvgPct, 1)})`).join('; ');
+        out.push({ head: `PAST: ${tag}`, tone: n < 5 ? 'warn' : undefined, text: `${tag} has newly appeared ${n} time${n === 1 ? '' : 's'} in the last ${s.bars} days. ${part.charAt(0).toUpperCase()}${part.slice(1)}.${n < 5 ? ' That is too few cases to conclude anything.' : n < 15 ? ' A small sample: a hint, not proof.' : ''}` });
     }
 
     if (isCrypto(id)) {

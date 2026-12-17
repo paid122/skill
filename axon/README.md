@@ -51,6 +51,7 @@ F6 trades, F7 P&L, F8 risk, F9 ticket quantity. Type a chart number (1 to 6) to 
 
 `SCAN` (or `SCAN OVERSOLD`) screens every instrument on daily bars; `BRIEF GOLD` explains one instrument in
 plain English; `RISK %` in the order ticket sizes a trade from its stop.
+`REPLAY` rewinds the active chart for bar-by-bar practice. TRADE HISTORY exports the track record as CSV.
 
 ## Checks
 

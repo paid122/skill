@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState, type ReactNode } from 'react';
-import { D, display, quant, screenDaily, type AssetId, type DailyScreen, type Decimal } from '@axon/core';
+import { D, display, quant, screenDaily, signalHistory, type AssetId, type DailyScreen, type Decimal, type SignalStudy } from '@axon/core';
 import { buildBrief, type BriefLine, type Peer } from '@/lib/brief';
 import { loadDaily } from '@/lib/daily';
 import { fPct, fPrice, signClass } from '@/lib/format';
@@ -139,7 +139,7 @@ function closesOf(bars: { t: number; c: string; closed: boolean }[]) { return ne
 export function Brief() {
     const asset = useStore((s) => s.asset), universe = useStore((s) => s.universe), setOverlay = useStore((s) => s.setOverlay), prefill = useStore((s) => s.prefillTicket);
     const signals = useStore((s) => s.signals), hyps = useStore((s) => s.hypotheses);
-    const [st, setSt] = useState<{ id: AssetId; screen: DailyScreen | null; peers: Peer[]; error: string | null } | null>(null);
+    const [st, setSt] = useState<{ id: AssetId; screen: DailyScreen | null; peers: Peer[]; studies: SignalStudy[]; error: string | null } | null>(null);
     useNow(2000);
     useEffect(() => {
         let dead = false;
@@ -149,16 +149,17 @@ export function Brief() {
         void loadDaily([asset, ...others]).then((d) => {
             if (dead) return;
             const mine = d.bars.get(asset);
-            if (!mine) { setSt({ id: asset, screen: null, peers: [], error: d.failed[0] ?? 'No daily history.' }); return; }
+            if (!mine) { setSt({ id: asset, screen: null, peers: [], studies: [], error: d.failed[0] ?? 'No daily history.' }); return; }
             const a = closesOf(mine), peers: Peer[] = [];
             for (const o of others) { const b = d.bars.get(o); const c = b ? pairCorr(a, closesOf(b)) : null; if (c) peers.push({ id: o, r: c.r, n: c.n }); }
             const screen = screenDaily(mine);
-            setSt({ id: asset, screen, peers, error: screen ? null : 'Fewer than 30 closed daily bars, which is too little to describe.' });
+            const studies = (screen?.tags ?? []).flatMap((tag) => [5, 20].map((h) => signalHistory(mine, tag, h))).filter((x): x is SignalStudy => !!x);
+            setSt({ id: asset, screen, peers, studies, error: screen ? null : 'Fewer than 30 closed daily bars, which is too little to describe.' });
         });
         return () => { dead = true; };
     }, [asset, universe]);
     const t = asset ? live.tickers.get(asset) : undefined;
-    const lines: BriefLine[] = st?.screen && asset === st.id ? buildBrief(asset, st.screen, t, st.peers, Object.values(signals), hyps) : [];
+    const lines: BriefLine[] = st?.screen && asset === st.id ? buildBrief(asset, st.screen, t, st.peers, Object.values(signals), hyps, st.studies) : [];
     const plan = (side: 'buy' | 'sell') => {
         const last = t ? D(t.last) : null, atr = st?.screen?.atr;
         if (!last || !atr) return;
@@ -196,6 +197,7 @@ export function Help() {
         ['THEME BLACK', 'Black terminal colours. THEME AXON switches back; THEME alone toggles.'],
         ['OVW', 'Market overview: movers, sessions, correlations.'],
         ['SCAN  SCAN OVERSOLD', 'Scanner: every instrument checked for oversold, breakout, trend and volume conditions on daily bars.'],
+        ['REPLAY', 'Practice mode: rewinds the active chart and steps through real history one bar at a time (right arrow, space to play) with a separate practice position.'],
         ['BRIEF  BRIEF GOLD', 'Plain-English briefing for an instrument: trend, momentum, levels, typical daily move, what it moves with.'],
         ['POS  ORD  HIST  PNL', 'Console tabs: positions, orders, trade history, P&L.'],
         ['RISK  AUD  AGT  RES  MEM  LAT  ALERTS', 'Console tabs: risk, audit, agent logs, research, memory, latency, alerts.'],
