@@ -8,6 +8,7 @@ import { Faq } from "@/components/site/Faq";
 import { FlyThrough } from "@/components/site/FlyThrough";
 import { display } from "@/components/site/displayFont";
 import { MatrixxSection } from "@/components/site/HomeExtras";
+import { MobileCta } from "@/components/site/MobileCta";
 import { Magnetic, ScrollStory, type StoryStep } from "@/components/site/Interactive";
 import { Reveal, SectionHeading } from "@/components/site/SiteChrome";
 import { siteStats } from "@/lib/siteStats";
@@ -16,6 +17,9 @@ export const metadata: Metadata = {
   title: "Ledgr — Discipline over impulse",
   description: "The free trading journal for disciplined traders: log trades, see your real numbers, and let MatrixX AI review your trades and your week.",
 };
+
+/** Platforms whose CSV exports the importer reads (the same list the app's import screen gives). */
+const IMPORTS = ["Tradovate", "NinjaTrader", "TradingView", "Interactive Brokers", "MetaTrader"];
 
 const STORY: StoryStep[] = [
   { key: "log", kicker: "Log", title: "Capture the trade before the feeling fades.", body: "Quick Log saves the essentials in seconds. Add executions, partial exits, fees and screenshots when the session ends.", shot: "journal" },
@@ -65,7 +69,9 @@ export default function LandingPage() {
       <div className="site-dark bg-paper text-ink" data-dark-scene>
       {/* ------------------------------------------------ Cinematic scene */}
       <ScrollScene
-        photo="/site/journal-open.webp"
+        photo="/site/desk-night.webp"
+        photoMobile="/site/desk-night-phone.webp"
+        focus="50% 32%"
         lines={["Discipline is quiet.", "It shows up in the record.", "Write it down. Read it back. Do better."]}
         after={<p className="text-[17px] leading-relaxed text-ink/60">Most trading mistakes repeat because nobody wrote them down. Ledgr keeps the honest record — every entry, every emotion, every lesson — so the next session starts wiser than the last.</p>}
       />
@@ -74,6 +80,18 @@ export default function LandingPage() {
       <section id="showcase" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 pb-28 pt-28 sm:px-8">
         <Reveal><SectionHeading kicker="How Ledgr works" title={<>Five habits. One <Mark>honest</Mark> record.</>} sub="Scroll through the loop that turns a trading session into a lesson you keep." /></Reveal>
         <div className="mt-6"><ScrollStory steps={STORY} /></div>
+      </section>
+
+      {/* ------------------------------------------------------- Imports */}
+      <section className="mx-auto max-w-[1200px] px-5 pb-28 sm:px-8">
+        <Reveal className="rounded-[28px] border border-ink/10 px-6 py-12 text-center sm:px-12">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.22em] text-ink/45">Already trading somewhere?</p>
+          <h3 className={`${display.className} lux mx-auto mt-4 max-w-2xl text-[34px] font-black leading-[1.02] sm:text-[48px]`}>Bring your history with you.</h3>
+          <ul className="mx-auto mt-9 flex max-w-4xl flex-wrap items-center justify-center gap-x-3 gap-y-3 text-[15px] font-medium text-ink/80 sm:text-[17px]">
+            {IMPORTS.map((name) => <li key={name} className="rounded-full border border-ink/12 px-4 py-2">{name}</li>)}
+          </ul>
+          <p className="mx-auto mt-8 max-w-lg text-[14px] leading-relaxed text-ink/50">Import the trades or fills CSV your platform exports, or any broker&rsquo;s. Ledgr reads the file; it never connects to your broker or places orders.</p>
+        </Reveal>
       </section>
       </div>
 
@@ -122,6 +140,7 @@ export default function LandingPage() {
         </Reveal>
       </section>
 
+      <MobileCta />
     </>
   );
 }

@@ -206,19 +206,22 @@ export function ScrollStory({ steps }: { steps: StoryStep[] }) {
             <h3 className={cx(display.className, "mt-4 text-[30px] font-black leading-[1.05] tracking-[0] transition-colors duration-500 sm:text-[46px]", active === i ? "text-ink" : "text-ink lg:text-ink/25")}>{s.title}</h3>
             <p className={cx("mt-4 max-w-md text-[16px] leading-relaxed transition-colors duration-500", active === i ? "text-ink/65" : "text-ink/65 lg:text-ink/25")}>{s.body}</p>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/site/${s.shot}.png`} alt="" className="site-shadow mt-6 w-full rounded-2xl border border-ink/10 lg:hidden" />
+            <img src={`/site/${s.shot}.png`} alt="" className="site-shadow mt-6 w-full rounded-2xl border border-ink/15 lg:hidden" />
           </div>
         ))}
       </div>
       <div className="hidden lg:block">
         <div className="sticky top-[14vh]">
-          <div className="site-shadow relative aspect-[16/10] overflow-hidden rounded-[24px] border border-ink/10 bg-paper-2 p-1.5">
+          {/* a soft champagne light behind the screen, so it reads as lit glass rather than a flat picture */}
+          <div aria-hidden className="pointer-events-none absolute -inset-x-12 -inset-y-10 rounded-[60px] bg-[radial-gradient(55%_50%_at_50%_42%,rgba(236,217,168,0.13),transparent_72%)] blur-2xl" />
+          <div className="site-shadow relative aspect-[16/10] overflow-hidden rounded-[24px] border border-ink/15 bg-paper-2 p-1.5">
             {steps.map((s, i) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img key={s.key} src={`/site/${s.shot}.png`} alt={i === active ? `Ledgr ${s.kicker} screen with simulated sample records` : ""} aria-hidden={i !== active}
                 className="absolute inset-1.5 h-[calc(100%-12px)] w-[calc(100%-12px)] rounded-[18px] object-cover object-top transition-[opacity,transform] duration-700 ease-[cubic-bezier(.16,1,.3,1)]"
                 style={{ opacity: i === active ? 1 : 0, transform: i === active ? "scale(1)" : "scale(1.03)" }} />
             ))}
+            <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[24px] bg-[linear-gradient(160deg,rgba(255,255,255,0.08),transparent_32%)]" />
           </div>
           <div className="mt-5 flex justify-center gap-2" aria-hidden>
             {steps.map((s, i) => <span key={s.key} className={cx("h-1.5 rounded-full transition-all duration-500", i === active ? "w-8 bg-ink" : "w-1.5 bg-ink/20")} />)}

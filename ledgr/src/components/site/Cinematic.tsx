@@ -86,17 +86,28 @@ const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
  * Scroll sets a target; an animation loop eases toward it (inertia), and styles are
  * written straight to the DOM — so wheel steps and trackpads both feel smooth.
  */
-/** The open journal glowing on black; it rises and the camera eases toward it as --p goes 0 to 1. */
-function NightScene({ src }: { src: string }) {
+/**
+ * A photograph on black; the camera eases toward it as --p goes 0 to 1.
+ * With `mobile`, phones get their own portrait picture, framed edge to edge; without it the wide picture is fitted.
+ */
+function NightScene({ src, mobile, focus = "50% 55%" }: { src: string; mobile?: string; focus?: string }) {
+  const motion = { transform: "translate3d(0, calc(var(--y) - var(--p, 0) * 5%), 0) scale(calc(var(--z) + var(--p, 0) * 0.1))", transformOrigin: focus };
   return (
-    <div aria-hidden className="absolute inset-0 overflow-hidden bg-black [--y:14%] [--z:1.75] sm:[--y:17%] sm:[--z:1]">
-      <img src={src} alt="" className="scene-layer h-full w-full origin-[50%_55%] object-contain [mask-image:linear-gradient(to_bottom,black_72%,transparent_97%)] sm:object-cover" style={{ transform: "translate3d(0, calc(var(--y) - var(--p, 0) * 5%), 0) scale(calc(var(--z) + var(--p, 0) * 0.1))" }} />
+    <div aria-hidden className={cx("absolute inset-0 overflow-hidden bg-black", mobile ? "[--y:4%] [--z:1] sm:[--y:12%]" : "[--y:14%] [--z:1.75] sm:[--y:17%] sm:[--z:1]")}>
+      {mobile ? (
+        <picture>
+          <source media="(max-width: 639px)" srcSet={mobile} />
+          <img src={src} alt="" className="scene-layer h-full w-full object-cover [mask-image:linear-gradient(to_bottom,black_80%,transparent_99%)]" style={motion} />
+        </picture>
+      ) : (
+        <img src={src} alt="" className="scene-layer h-full w-full object-contain [mask-image:linear-gradient(to_bottom,black_72%,transparent_97%)] sm:object-cover" style={motion} />
+      )}
       <div className="absolute inset-x-0 top-0 h-[30%] bg-gradient-to-b from-black to-transparent" />
     </div>
   );
 }
 
-export function ScrollScene({ lines, after, photo }: { lines: ReactNode[]; after?: ReactNode; photo?: string }) {
+export function ScrollScene({ lines, after, photo, photoMobile, focus }: { lines: ReactNode[]; after?: ReactNode; photo?: string; photoMobile?: string; focus?: string }) {
   const ref = useRef<HTMLElement>(null);
   const lineRefs = useRef<(HTMLHeadingElement | null)[]>([]);
   const n = lines.length;
@@ -142,7 +153,7 @@ export function ScrollScene({ lines, after, photo }: { lines: ReactNode[]; after
     <>
       <section ref={ref} data-dark-scene={photo ? "" : undefined} className="relative" style={{ height: `${(n + 1) * 100}vh` }}>
         <div className="sticky top-0 h-[100svh] overflow-hidden">
-          {photo ? <NightScene src={photo} /> : <Landscape />}
+          {photo ? <NightScene src={photo} mobile={photoMobile} focus={focus} /> : <Landscape />}
           <div className={photo ? "absolute inset-0 grid items-start justify-items-center px-6 pt-[15svh] sm:pt-[calc(64px+7svh)]" : "absolute inset-0 grid place-items-center px-6"}>
             {lines.map((line, i) => (
               <h2 key={i} ref={(h) => { lineRefs.current[i] = h; }} aria-hidden={i !== 0}
