@@ -442,6 +442,8 @@ select.input {
 .hero-rise { animation: hero-rise 0.95s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .hero-ignite { animation: hero-ignite 1.6s ease-out calc(var(--intro, 2200ms) - 100ms) both; }
 .hero-late { animation: hero-late 0.9s ease-out calc(var(--intro, 2200ms) + 1250ms) both; }
+/* the film's first frame before the canvas draws: on tall screens it sits where the canvas will put it */
+@media (max-aspect-ratio: 9/10) { .hero-still { inset: auto; left: -39.29vw; top: calc(58svh - 56.25vw); width: 178.57vw; height: auto; max-width: none; object-fit: fill; } }
 :root[data-intro="seen"] { --intro: 100ms; }
 :root[data-intro="seen"] .hero-veil { display: none; }
 @keyframes hero-veil { to { opacity: 0; visibility: hidden; } }
