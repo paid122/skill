@@ -69,8 +69,7 @@ export default function LandingPage() {
       <div className="site-dark bg-paper text-ink" data-dark-scene>
       {/* ------------------------------------------------ Cinematic scene */}
       <ScrollScene
-        photo="/site/desk-night.webp"
-        photoMobile="/site/desk-night-phone.webp"
+        sequence={{ base: "/site/open/f", count: 75, until: 0.55, final: "/site/desk-night.webp" }}
         focus="50% 32%"
         lines={["Discipline is quiet.", "It shows up in the record.", "Write it down. Read it back. Do better."]}
         after={<p className="text-[17px] leading-relaxed text-ink/60">Most trading mistakes repeat because nobody wrote them down. Ledgr keeps the honest record — every entry, every emotion, every lesson — so the next session starts wiser than the last.</p>}
