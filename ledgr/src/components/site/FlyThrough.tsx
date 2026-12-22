@@ -152,9 +152,9 @@ export function FlyThrough() {
     };
 
     const size = () => {
-      const r = cv.getBoundingClientRect();
+      // the canvas's own size, before the film is enlarged, so its drawing and the screen picture share one grid
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      W = r.width; H = r.height;
+      W = cv.clientWidth; H = cv.clientHeight;
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       drawnKey = "";
     };
