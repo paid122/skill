@@ -107,6 +107,24 @@ function NightScene({ src, mobile, focus = "50% 55%" }: { src: string; mobile?: 
   );
 }
 
+/**
+ * A tall picture. Phones show it full screen with the lines above; wide screens stand it in the
+ * right half and set the lines beside it.
+ */
+function SideScene({ src }: { src: string }) {
+  return (
+    <div aria-hidden className="absolute inset-0 overflow-hidden bg-black">
+      <div className="scene-layer absolute inset-0 [--y:4%] sm:left-auto sm:w-[52vw] sm:[--y:0%]"
+        style={{ transform: "translate3d(0, calc(var(--y) - var(--p, 0) * 3%), 0) scale(calc(1 + var(--p, 0) * 0.08))", transformOrigin: "50% 55%" }}>
+        <img src={src} alt="" className="h-full w-full object-cover object-[50%_32%] [mask-image:linear-gradient(to_bottom,black_80%,transparent_99%)] sm:object-[50%_58%] sm:[mask-image:none]" />
+        <div className="absolute inset-y-0 left-0 hidden w-[38%] bg-gradient-to-r from-black to-transparent sm:block" />
+        <div className="absolute inset-x-0 bottom-0 hidden h-[22%] bg-gradient-to-t from-black to-transparent sm:block" />
+      </div>
+      <div className="absolute inset-x-0 top-0 h-[30%] bg-gradient-to-b from-black to-transparent" />
+    </div>
+  );
+}
+
 /** A scroll-scrubbed run of video frames: `${base}000${ext}` … `${base}${count-1}${ext}`. */
 export type FrameSequence = {
   base: string;
@@ -227,11 +245,11 @@ function SequenceScene({ seq, subscribe, focus = "50% 32%" }: { seq: FrameSequen
   );
 }
 
-export function ScrollScene({ lines, after, photo, photoMobile, focus, sequence }: { lines: ReactNode[]; after?: ReactNode; photo?: string; photoMobile?: string; focus?: string; sequence?: FrameSequence }) {
+export function ScrollScene({ lines, after, photo, photoMobile, focus, sequence, side }: { lines: ReactNode[]; after?: ReactNode; photo?: string; photoMobile?: string; focus?: string; sequence?: FrameSequence; side?: string }) {
   const ref = useRef<HTMLElement>(null);
   const listeners = useRef(new Set<(p: number) => void>());
   const subscribe = useCallback((fn: (p: number) => void) => { listeners.current.add(fn); return () => { listeners.current.delete(fn); }; }, []);
-  const dark = !!(photo || sequence);
+  const dark = !!(photo || sequence || side);
   const lineRefs = useRef<(HTMLHeadingElement | null)[]>([]);
   const n = lines.length;
 
@@ -277,11 +295,11 @@ export function ScrollScene({ lines, after, photo, photoMobile, focus, sequence 
     <>
       <section ref={ref} data-dark-scene={dark ? "" : undefined} className="relative" style={{ height: `${(n + 1) * 100}vh` }}>
         <div className="sticky top-0 h-[100svh] overflow-hidden">
-          {sequence ? <SequenceScene seq={sequence} subscribe={subscribe} focus={focus} /> : photo ? <NightScene src={photo} mobile={photoMobile} focus={focus} /> : <Landscape />}
-          <div className={dark ? "absolute inset-0 grid items-start justify-items-center px-6 pt-[15svh] sm:pt-[calc(64px+7svh)]" : "absolute inset-0 grid place-items-center px-6"}>
+          {sequence ? <SequenceScene seq={sequence} subscribe={subscribe} focus={focus} /> : side ? <SideScene src={side} /> : photo ? <NightScene src={photo} mobile={photoMobile} focus={focus} /> : <Landscape />}
+          <div className={side ? "absolute inset-0 grid items-start justify-items-center px-6 pt-[15svh] sm:items-center sm:justify-items-start sm:pl-[8vw] sm:pr-[50vw] sm:pt-0" : dark ? "absolute inset-0 grid items-start justify-items-center px-6 pt-[15svh] sm:pt-[calc(64px+7svh)]" : "absolute inset-0 grid place-items-center px-6"}>
             {lines.map((line, i) => (
               <h2 key={i} ref={(h) => { lineRefs.current[i] = h; }} aria-hidden={i !== 0}
-                className={dark ? `scene-text lux ${display.className} col-start-1 row-start-1 max-w-[14ch] text-balance text-center text-[9.4vw] font-black leading-[0.98] tracking-[0] text-white will-change-transform sm:max-w-[80vw] sm:text-[5.2vw]` : "scene-text col-start-1 row-start-1 max-w-[16ch] text-center text-[44px] font-semibold leading-[1.02] tracking-[-0.045em] text-white will-change-transform sm:text-[72px] lg:text-[104px]"}
+                className={dark ? `scene-text lux ${display.className} col-start-1 row-start-1 max-w-[14ch] text-balance text-center text-[9.4vw] font-black leading-[0.98] tracking-[0] text-white will-change-transform ${side ? "sm:max-w-[40vw] sm:text-left sm:text-[4.4vw]" : "sm:max-w-[80vw] sm:text-[5.2vw]"}` : "scene-text col-start-1 row-start-1 max-w-[16ch] text-center text-[44px] font-semibold leading-[1.02] tracking-[-0.045em] text-white will-change-transform sm:text-[72px] lg:text-[104px]"}
                 style={{ opacity: i === 0 ? 1 : 0 }}>
                 {line}
               </h2>
