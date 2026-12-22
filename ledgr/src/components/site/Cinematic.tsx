@@ -4,7 +4,7 @@
  * layered mountain ridges in fog, drifting mist, light snow and a lone walker.
  * <ScrollScene> pins the scene while the page scrolls and swaps large lines of text.
  */
-import { useEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { cx } from "@/lib/util";
 import { display } from "@/components/site/displayFont";
 
@@ -107,8 +107,131 @@ function NightScene({ src, mobile, focus = "50% 55%" }: { src: string; mobile?: 
   );
 }
 
-export function ScrollScene({ lines, after, photo, photoMobile, focus }: { lines: ReactNode[]; after?: ReactNode; photo?: string; photoMobile?: string; focus?: string }) {
+/** A scroll-scrubbed run of video frames: `${base}000${ext}` … `${base}${count-1}${ext}`. */
+export type FrameSequence = {
+  base: string;
+  count: number;
+  ext?: string;
+  /** Section progress at which the last frame is reached (the rest of the scroll holds it). */
+  until?: number;
+  /** A sharper still of the last frame, faded in once the sequence ends. */
+  final?: string;
+};
+
+/**
+ * The desk at night: the laptop opens as the section scrolls, then the sharp still takes over.
+ * Wide screens fill the frame; phones zoom in on the laptop. Frames load when the section is near.
+ */
+function SequenceScene({ seq, subscribe, focus = "50% 32%" }: { seq: FrameSequence; subscribe: (fn: (p: number) => void) => () => void; focus?: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const { base, count, ext = ".webp", until = 0.5, final: finalSrc } = seq;
+  useEffect(() => {
+    const cv = canvas.current;
+    const ctx = cv?.getContext("2d");
+    if (!cv || !ctx) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const frames: (HTMLImageElement | null)[] = new Array(count).fill(null);
+    let still: HTMLImageElement | null = null;
+    let p = 0, raf = 0, started = false;
+    const url = (i: number) => `${base}${String(i).padStart(3, "0")}${ext}`;
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(draw); };
+
+    const load = () => {
+      if (started) return;
+      started = true;
+      if (finalSrc) { const f = new Image(); f.decoding = "async"; f.onload = () => { still = f; schedule(); }; f.src = finalSrc; }
+      if (reduce) return;
+      // first and last frames, then every 8th, 4th, 2nd and the rest, so scrubbing works before everything arrives
+      const order: number[] = [];
+      const seen = new Set<number>();
+      const add = (i: number) => { if (i >= 0 && i < count && !seen.has(i)) { seen.add(i); order.push(i); } };
+      add(0); add(count - 1);
+      for (const step of [8, 4, 2, 1]) for (let i = 0; i < count; i += step) add(i);
+      let k = 0;
+      const next = () => {
+        if (k >= order.length) return;
+        const i = order[k++];
+        const im = new Image();
+        im.decoding = "async";
+        im.onload = () => { frames[i] = im; schedule(); next(); };
+        im.onerror = () => next();
+        im.src = url(i);
+      };
+      for (let j = 0; j < 6; j++) next();
+    };
+
+    const nearest = (i: number) => {
+      for (let d = 0; d < count; d++) {
+        if (frames[i - d]) return frames[i - d];
+        if (frames[i + d]) return frames[i + d];
+      }
+      return null;
+    };
+
+    const paintImage = (im: HTMLImageElement) => {
+      const cw = cv.width, ch = cv.height, iw = im.naturalWidth, ih = im.naturalHeight;
+      let s: number, dx: number, dy: number;
+      if (cw / ch < 0.9) {
+        // portrait phone: the laptop fills the width, sitting a little below the middle, under the headline
+        s = cw / (0.56 * iw);
+        dx = cw / 2 - 0.5 * iw * s;
+        dy = 0.62 * ch - 0.56 * ih * s;
+      } else {
+        s = Math.max(cw / iw, ch / ih);
+        dx = (cw - iw * s) / 2;
+        dy = (ch - ih * s) / 2;
+      }
+      ctx.drawImage(im, dx, dy, iw * s, ih * s);
+    };
+
+    function draw() {
+      raf = 0;
+      if (!cv || !ctx || !cv.width || !cv.height) return;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      if (reduce) { if (still) paintImage(still); return; }
+      const t = clamp01(p / until);
+      const img = nearest(Math.round(t * (count - 1)));
+      if (img) paintImage(img);
+      if (still && p > until) {
+        ctx.globalAlpha = smooth(clamp01((p - until) / 0.06));
+        paintImage(still);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    const size = () => {
+      const r = cv.getBoundingClientRect();
+      const d = Math.min(window.devicePixelRatio || 1, 2);
+      cv.width = Math.max(1, Math.round(r.width * d));
+      cv.height = Math.max(1, Math.round(r.height * d));
+      schedule();
+    };
+    const off = subscribe((np) => { p = np; schedule(); });
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { load(); io.disconnect(); } }, { rootMargin: "150% 0px" });
+    io.observe(cv);
+    size();
+    window.addEventListener("resize", size);
+    return () => { off(); io.disconnect(); window.removeEventListener("resize", size); cancelAnimationFrame(raf); };
+  }, [base, count, ext, until, finalSrc, subscribe]);
+
+  return (
+    <div aria-hidden className="absolute inset-0 overflow-hidden bg-black [--y:0%] sm:[--y:6%]">
+      <div className="scene-layer absolute inset-0 [mask-image:linear-gradient(to_bottom,black_80%,transparent_99%)]"
+        style={{ transform: "translate3d(0, calc(var(--y) - var(--p, 0) * 2%), 0) scale(calc(1 + var(--p, 0) * 0.06))", transformOrigin: focus }}>
+        <canvas ref={canvas} className="h-full w-full" />
+      </div>
+      <div className="absolute inset-x-0 top-0 h-[30%] bg-gradient-to-b from-black to-transparent" />
+    </div>
+  );
+}
+
+export function ScrollScene({ lines, after, photo, photoMobile, focus, sequence }: { lines: ReactNode[]; after?: ReactNode; photo?: string; photoMobile?: string; focus?: string; sequence?: FrameSequence }) {
   const ref = useRef<HTMLElement>(null);
+  const listeners = useRef(new Set<(p: number) => void>());
+  const subscribe = useCallback((fn: (p: number) => void) => { listeners.current.add(fn); return () => { listeners.current.delete(fn); }; }, []);
+  const dark = !!(photo || sequence);
   const lineRefs = useRef<(HTMLHeadingElement | null)[]>([]);
   const n = lines.length;
 
@@ -124,6 +247,7 @@ export function ScrollScene({ lines, after, photo, photoMobile, focus }: { lines
     };
     const paint = (p: number) => {
       el.style.setProperty("--p", p.toFixed(4));
+      listeners.current.forEach((fn) => fn(p));
       lineRefs.current.forEach((h, i) => {
         if (!h) return;
         const start = i / n, end = (i + 1) / n, mid = (start + end) / 2, half = (end - start) / 2;
@@ -151,13 +275,13 @@ export function ScrollScene({ lines, after, photo, photoMobile, focus }: { lines
 
   return (
     <>
-      <section ref={ref} data-dark-scene={photo ? "" : undefined} className="relative" style={{ height: `${(n + 1) * 100}vh` }}>
+      <section ref={ref} data-dark-scene={dark ? "" : undefined} className="relative" style={{ height: `${(n + 1) * 100}vh` }}>
         <div className="sticky top-0 h-[100svh] overflow-hidden">
-          {photo ? <NightScene src={photo} mobile={photoMobile} focus={focus} /> : <Landscape />}
-          <div className={photo ? "absolute inset-0 grid items-start justify-items-center px-6 pt-[15svh] sm:pt-[calc(64px+7svh)]" : "absolute inset-0 grid place-items-center px-6"}>
+          {sequence ? <SequenceScene seq={sequence} subscribe={subscribe} focus={focus} /> : photo ? <NightScene src={photo} mobile={photoMobile} focus={focus} /> : <Landscape />}
+          <div className={dark ? "absolute inset-0 grid items-start justify-items-center px-6 pt-[15svh] sm:pt-[calc(64px+7svh)]" : "absolute inset-0 grid place-items-center px-6"}>
             {lines.map((line, i) => (
               <h2 key={i} ref={(h) => { lineRefs.current[i] = h; }} aria-hidden={i !== 0}
-                className={photo ? `scene-text lux ${display.className} col-start-1 row-start-1 max-w-[14ch] text-balance text-center text-[9.4vw] font-black leading-[0.98] tracking-[0] text-white will-change-transform sm:max-w-[80vw] sm:text-[5.2vw]` : "scene-text col-start-1 row-start-1 max-w-[16ch] text-center text-[44px] font-semibold leading-[1.02] tracking-[-0.045em] text-white will-change-transform sm:text-[72px] lg:text-[104px]"}
+                className={dark ? `scene-text lux ${display.className} col-start-1 row-start-1 max-w-[14ch] text-balance text-center text-[9.4vw] font-black leading-[0.98] tracking-[0] text-white will-change-transform sm:max-w-[80vw] sm:text-[5.2vw]` : "scene-text col-start-1 row-start-1 max-w-[16ch] text-center text-[44px] font-semibold leading-[1.02] tracking-[-0.045em] text-white will-change-transform sm:text-[72px] lg:text-[104px]"}
                 style={{ opacity: i === 0 ? 1 : 0 }}>
                 {line}
               </h2>
@@ -165,7 +289,7 @@ export function ScrollScene({ lines, after, photo, photoMobile, focus }: { lines
           </div>
         </div>
       </section>
-      {after && <div className={photo ? "relative mx-auto max-w-xl px-6 pb-10 pt-16 text-center" : "relative mx-auto -mt-[2vh] max-w-xl px-6 pb-10 text-center"}>{after}</div>}
+      {after && <div className={dark ? "relative mx-auto max-w-xl px-6 pb-10 pt-16 text-center" : "relative mx-auto -mt-[2vh] max-w-xl px-6 pb-10 text-center"}>{after}</div>}
     </>
   );
 }
